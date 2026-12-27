@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>學測國文閱讀定位與文言猜義練習器</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#262626;--line:#e6e0d4;--mute:#6f6a60;--pick:#dbe6ff;--pickline:#4a6fd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;padding-bottom:64px}
+header,main,footer{max-width:1180px;margin:0 auto;padding:14px 16px}
+h1{font-size:1.25rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 8px}
+.guide{color:var(--mute);margin:0;font-size:.92rem}
+main{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#passage{position:sticky;top:8px;max-height:calc(100vh - 80px);overflow:auto}
+#passage p{text-indent:2em;margin:0 0 14px;font-size:1.08rem;line-height:2.15}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;margin-bottom:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.s{cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s:hover{background:#f1ede3}
+.s.ev{background:var(--c);text-decoration:underline;text-underline-offset:5px}
+.s.mine{outline:2px dashed var(--pickline);outline-offset:-1px}
+.s.mine:not(.ev){background:var(--pick)}
+.g{font:inherit;font-size:.7rem;line-height:1.4;text-indent:0;border:1px solid var(--line);background:#fbf9f3;color:var(--mute);border-radius:99px;padding:0 6px;margin:0 3px;cursor:pointer;vertical-align:2px}
+.g.ok{background:#e3f4e8;border-color:#6bb286;color:#1f6b3d}.g.no{background:#fbe9e6;border-color:#d98b7e;color:#963523}
+.card{margin-bottom:14px;border-width:2px;cursor:pointer;scroll-margin:12px}
+.card.active{border-color:var(--pickline);box-shadow:0 0 0 3px #4a6fd026}
+.tag{display:inline-block;border-radius:6px;padding:0 8px;font-weight:700;margin-right:6px}
+.opt{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;color:var(--ink)}
+.opt.sel{border-color:var(--pickline);background:var(--pick)}
+.opt.right{border-color:#3f9461;background:#e3f4e8}.opt.wrong{border-color:#c0503d;background:#fbe9e6}
+.opt:disabled{cursor:default}
+.trap{display:inline-block;font-size:.75rem;background:#f3e3c6;border-radius:4px;padding:0 6px;margin-left:4px}
+.main{font:inherit;background:#33415c;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.sub{font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.main:disabled{opacity:.5;cursor:default}
+.status{font-size:.88rem;color:var(--mute);margin:8px 0}
+.result{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;font-size:.93rem}
+input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+textarea{width:100%;height:220px;margin-top:10px}
+#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#modal.show{display:flex}
+#modal .box{width:100%;max-width:460px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:#262626;color:#fff;border-radius:8px;padding:8px 14px;font-size:.88rem;display:none;z-index:10;width:max-content;max-width:92vw}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1px solid var(--line);padding:8px 12px;display:none;gap:8px;align-items:center;justify-content:space-between;font-size:.88rem;z-index:9}
+@media(max-width:800px){main{grid-template-columns:1fr}#passage{position:static;max-height:none}#bar{display:flex}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<p class="guide">① 點選題目卡片 → ② 點選左邊原文當證據句 → ③ 按核對答案與證據；句尾「猜」可練文言句意</p>
+</header>
+<main>
+<section class="box" id="passage">
+<div class="legend" id="legend"></div>
+<div id="text"></div>
+</section>
+<section id="questions"></section>
+</main>
+<footer>
+<div class="box">
+<h2>錯因摘要（傳給老師）</h2>
+<div id="summary"></div>
+<p><label>班級座號姓名：<input id="who" autocomplete="off" placeholder="例：二甲 05 王小明"></label></p>
+<button class="main" id="send">完成並傳送</button>
+<button class="sub" id="copy">複製紀錄</button>
+<button class="sub" id="reset">重新作答</button>
+<div class="status" id="sendStatus" role="status"></div>
+<textarea id="report" readonly hidden></textarea>
+</div>
+</footer>
+<div id="bar"><span id="barText"></span><span><button class="sub" data-go="passage">看原文</button> <button class="sub" data-go="card">看題目</button></span></div>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<script>
+/* ★ 老師設定：把 Google 表單的「預先填入連結」貼在下面引號中 */
+const PREFILL_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSfSzdtTS5gVASU2q7vP88h8pUFmwL5J_PmUx4A0noBTuWqAAA/viewform?usp=pp_url&entry.832964906=%E5%A7%93%E5%90%8D&entry.2004584128=%E9%81%B8%E6%93%87%E9%A1%8C&entry.699654410=%E7%8C%9C%E7%BE%A9&entry.1913046047=%E8%AD%89%E6%93%9A&entry.633287001=%E9%8C%AF%E9%A1%8C&entry.678759541=%E5%AE%8C%E6%95%B4%E8%A8%98%E9%8C%84";
+
+/* ===== 換題目只需要改這一區 ===== */
+const TITLE = "《紅樓夢》黛玉進榮國府（109指考）";
+const INTRO = "(1)～(4)為題組。閱讀下文，回答(1)～(4)題。（第1題補充：原示意圖未附，甲、乙、丙依序指榮國府的西、中、東三處。）";
+const P = [
+ [
+  [
+   "（黛玉從揚州來賈府，到了榮國府大門）卻不進正門，只進了西邊角門。",
+   "黛玉到了榮國府大門，沒走正門，只從西邊的側門進去。",
+   "黛玉到了榮國府大門，先走正門，再繞到西邊側門。",
+   "黛玉不肯走正門，堅持要從西邊側門進去。",
+   "「角門」是正門旁的側門；「卻」寫出實際走的不是正門，原文沒說是黛玉自己的意思。"
+  ],
+  [
+   "那轎夫抬進去，走了一射之地，將轉彎時，便歇下退出去了。",
+   "轎夫抬進去走了約一箭遠，快轉彎時，就放下轎子退出去。",
+   "轎夫抬進去，被箭射到的地方擋住，只好轉彎離開。",
+   "轎夫抬著轎子走到轉彎處休息一會兒，再繼續往裡抬。",
+   "「一射之地」指一箭射程的距離；「歇下」是放下轎子，之後由別人接手。"
+  ],
+  [
+   "後面的婆子們已都下了轎，趕上前來。",
+   "跟在後面的僕婦們都已下轎，快步走到前面來。",
+   "後面的老太太們下轎後，先回自己房裡。",
+   "後面的僕婦們坐著轎子追趕上來。",
+   "「婆子」是年長的女僕；「下了轎」表示改為步行。"
+  ],
+  [
+   "另換了三四個衣帽周全十七八歲的小廝上來，復抬起轎子。",
+   "換上三四個穿戴整齊的年輕男僕，再把轎子抬起來。",
+   "換上三四個戴著周全帽子的老僕人，把轎子抬回去。",
+   "又增加三四個少年僕人，和原來的轎夫一起抬轎。",
+   "「小廝」是年輕男僕；「復」是再、又；「另換」表示換人而非加人。"
+  ],
+  [
+   "眾婆子步下圍隨，至一垂花門前落下，眾小廝退出，眾婆子上來打起轎簾，扶黛玉下轎。",
+   "僕婦步行圍著轎子跟隨，到垂花門前停轎，男僕退下，僕婦掀簾扶黛玉下轎。",
+   "僕婦走下臺階迎接，男僕抬轎直接進入垂花門內。",
+   "僕婦到垂花門前退下，由男僕掀簾扶黛玉下轎。",
+   "男僕到垂花門就退出，之後由女僕服侍，可見此門區隔內外。"
+  ],
+  [
+   "林黛玉扶著婆子的手，進了垂花門，兩邊是抄手遊廊，當中是穿堂，當地放著一個紫檀架子大理石的大插屏。",
+   "黛玉扶著僕婦進門，兩側是環抱的走廊，中間是過廳，地上擺著大理石大屏風。",
+   "黛玉扶著僕婦進門，兩人拱手走過長廊，看見牆上掛著大理石畫。",
+   "黛玉進門後，兩邊是花園，中間是正房，屋裡擺著紫檀大床。",
+   "「抄手遊廊」是兩側環抱的走廊；「插屏」是屏風。"
+  ],
+  [
+   "轉過插屏，小小的三間廳，廳後就是後面的正房大院。",
+   "繞過屏風是三間小廳，廳後面就是正房的大院子。",
+   "轉動屏風後出現三間大廳，大廳本身就是正房。",
+   "走過屏風是三間小廳，廳後面是下人住的小院。",
+   "「轉過」是繞過；三間小廳只是過渡，後面才是正房大院。"
+  ],
+  [
+   "正面五間上房，皆雕梁畫棟。……",
+   "迎面五間正房，全都有精美的雕刻彩繪。",
+   "迎面五間上等客房，梁柱樸素而高大。",
+   "樓上有五間房，屋梁上掛滿書畫。",
+   "「上房」是正房；「雕梁畫棟」形容建築華麗。"
+  ]
+ ],
+ [
+  [
+   "（黛玉見過外祖母賈母後，將隨大舅母邢夫人往見大舅父賈赦）大家送至穿堂前，出了垂花門，早有眾小廝們拉過一輛翠幄青綢車，邢夫人攜了黛玉，坐在上面，眾婆子們放下車簾，方命小廝們抬起，拉至寬處，方駕上馴騾，亦出了西角門，往東過榮府正門，便入一黑油大門中，至儀門前方下來。",
+   "黛玉隨邢夫人出垂花門上車，出西角門往東經過榮府正門，進黑油大門到儀門前下車。",
+   "黛玉隨邢夫人上車，從榮府正門出去，往西進黑油大門到儀門前下車。",
+   "黛玉隨邢夫人步行出西角門，經過正門後騎騾進入黑油大門。",
+   "路線是「西角門→往東過正門→黑油大門」，可見賈赦住處在正門以東，且另有大門。"
+  ],
+  [
+   "眾小廝退出，方打起車簾，邢夫人攙著黛玉的手，進入院中，黛玉度其房屋院宇，必是榮府中花園隔斷過來的。",
+   "男僕退下才掀車簾，黛玉進院後推想這裡是從榮府花園隔出來的。",
+   "男僕掀起車簾後退下，黛玉進院後看見這裡正是榮府的大花園。",
+   "男僕退下才掀車簾，黛玉量了房屋大小，確定要在花園裡蓋隔牆。",
+   "「度」（ㄉㄨㄛˋ）是推測；「隔斷過來」指分隔出來。"
+  ],
+  [
+   "進入三層儀門，果見正房廂廡遊廊，悉皆小巧別致，不似方才那邊軒峻壯麗。……",
+   "走進三道儀門，看到房屋走廊都小巧精緻，不像賈母那邊高大壯麗。",
+   "走進三層樓的門，看到房屋都很小，比賈母那邊破舊許多。",
+   "走進三道儀門，看到房屋走廊比賈母那邊更高大華麗。",
+   "「悉皆」是全都；「軒峻」是高大。小巧別致是精緻，不是破舊。"
+  ]
+ ],
+ [
+  [
+   "（邢夫人遣人送黛玉往見二舅父賈政）於是黛玉告辭，邢夫人送至儀門前，又囑咐了眾人幾句，眼看著車去了方回來。",
+   "黛玉告辭，邢夫人送到儀門前，交代僕人幾句，看著車走了才回去。",
+   "黛玉告辭，邢夫人陪她坐車到賈政處才回來。",
+   "黛玉告辭，邢夫人在屋內交代眾人，等車回來才出門。",
+   "「方」是才；邢夫人只送到儀門前。"
+  ],
+  [
+   "一時黛玉進了榮府，下了車，眾嬤嬤引著，便往東轉彎，穿過一個東西的穿堂，向南大廳之後，儀門內大院落，上面五間大正房，兩邊廂房，鹿頂耳房鑽山，四通八達，軒昂壯麗，比賈母處不同，黛玉便知這方是正經正內室，一條大甬路，直接出大門的。",
+   "黛玉回榮府後看到寬敞氣派、有大路直通大門的院落，知道這才是府中正式的主屋。",
+   "黛玉回榮府後看到一座像山一樣高、可以養鹿的院落，知道這是賈母住處。",
+   "黛玉回榮府後看到比賈母處小巧的院落，知道這是賈赦的住處。",
+   "「正經正內室」指正式的主屋；宏闊又有甬路直通大門，是判斷依據。"
+  ],
+  [
+   "進入堂屋中，抬頭迎面先看見一個赤金九龍青地大匾，匾上寫著斗大的三個大字，是「榮禧堂」。（《紅樓夢》第3回）",
+   "走進正廳，迎面是一塊青底、飾金色九龍的大匾，寫著「榮禧堂」三個大字。",
+   "走進正廳，地上放著一塊純金打造的匾額，刻著九條青龍。",
+   "走進正廳，抬頭看見九塊金匾，每塊都寫著「榮禧堂」。",
+   "「赤金九龍青地」指青色底、赤金九龍紋飾；「斗大」形容字很大。"
+  ]
+ ]
+];
+const Q = [
+ {
+  "id": 1,
+  "stem": "榮國府宅院若依上文大致圖示為甲、乙、丙三處，其主人依序應是：",
+  "ans": 0,
+  "ev": [
+   "s1",
+   "s9",
+   "s13"
+  ],
+  "opts": [
+   "賈母／賈政／賈赦",
+   "賈母／賈赦／賈政",
+   "賈赦／賈母／賈政",
+   "賈赦／賈政／賈母"
+  ],
+  "traps": [
+   null,
+   "偷換概念",
+   "偷換概念",
+   "偷換概念"
+  ],
+  "why": "賈母處近西角門（甲），賈政處有甬路直通正門（乙），賈赦處過正門往東（丙）。"
+ },
+ {
+  "id": 2,
+  "stem": "若依上文對賈母宅院的敘寫來推斷，垂花門的區隔作用應是：",
+  "ans": 0,
+  "ev": [
+   "s5",
+   "s9"
+  ],
+  "opts": [
+   "門內為女眷主要活動區域",
+   "門內為下人禁止進入區域",
+   "乘車限門外，門內須搭轎",
+   "園林在門外，門內為房舍"
+  ],
+  "traps": [
+   null,
+   "與原文相反",
+   "與原文相反",
+   "無中生有"
+  ],
+  "why": "男僕到垂花門就退出或在門外備車，門內由婆子服侍。"
+ },
+ {
+  "id": 3,
+  "stem": "上文提到：「黛玉便知這方是正經正內室」，影響黛玉如此判斷的因素是：",
+  "ans": 3,
+  "ev": [
+   "s13"
+  ],
+  "opts": [
+   "正門前坐著華冠麗服之人",
+   "若乘坐騾車可直入南大廳",
+   "進堂屋前須通過三層儀門",
+   "屋宇宏闊且直通榮府正門"
+  ],
+  "traps": [
+   "無中生有",
+   "無中生有",
+   "偷換概念",
+   null
+  ],
+  "why": "原文寫「軒昂壯麗」且大甬路「直接出大門」；三層儀門是賈赦院落。"
+ },
+ {
+  "id": 4,
+  "stem": "古代豪門的居所安排，通常與位階、身分密切相關。下列敘述，最不適當的是：",
+  "ans": 2,
+  "ev": [
+   "s5",
+   "s8",
+   "s11",
+   "s13"
+  ],
+  "opts": [
+   "賈政住在榮國府正門內的宅院，顯示賈政在榮國府居於當家地位",
+   "賈母和賈政住的正房皆是「五間」，顯示二人在榮國府地位崇高",
+   "賈母住在垂花門內的宅院，暗示賈母完全隱退，不過問榮府事務",
+   "賈赦住在小巧別致的宅院，暗示賈赦雖是兄長，但權力不及賈政"
+  ],
+  "traps": [
+   "漏看「最不適當」",
+   "漏看「最不適當」",
+   null,
+   "漏看「最不適當」"
+  ],
+  "why": "垂花門只區隔內外，不能推出賈母「完全隱退」。"
+ }
+];
+/* ===== 資料區結束 ===== */
+const COLORS = ["#ffeea3","#c9f0d9","#cfe8fb","#f8d5e2","#e6dbf8","#ffdcbf"];
+const color = i => COLORS[i % COLORS.length];
+
+const S = {}; let n = 0;
+const $ = id => document.getElementById(id);
+const L = i => "ABCD"[i];
+let activeQ, picks, evidence, checked, classicDone, sent;
+function init(){activeQ=Q[0].id;picks={};evidence=Object.fromEntries(Q.map(q=>[q.id,new Set]));checked={};classicDone={};sent=false}
+
+$("text").innerHTML = P.map(par=>"<p>"+par.map(d=>{
+  const sid="s"+(++n);
+  /* 選項順序固定打散 */
+  const order=[[0,1,2],[1,0,2],[2,1,0]][n%3];
+  S[sid]={text:d[0],opts:order.map(i=>d[i+1]),ans:order.indexOf(0),why:d[4]};
+  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">猜</button>`;
+}).join("")+"</p>").join("");
+
+const qOf = sid => Q.filter(q=>checked[q.id]&&q.ev.includes(sid));
+const first = sid => +sid.slice(1);
+
+function renderText(){
+  document.querySelectorAll(".s").forEach(el=>{
+    const sid=el.dataset.sid, hit=qOf(sid);
+    if(hit.length)el.style.setProperty("--c",color(Q.indexOf(hit[0])));
+    el.className="s"+(hit.length?" ev":"")+(evidence[activeQ].has(sid)?" mine":"");
+    el.setAttribute("aria-pressed",evidence[activeQ].has(sid));
+    el.title=hit.length?"第"+hit.map(q=>q.id).join("、")+"題的證據句":"";
+  });
+  document.querySelectorAll(".g").forEach(b=>{
+    const r=classicDone[b.dataset.g];
+    b.className="g"+(r===true?" ok":r===false?" no":"");
+    b.textContent=r===true?"猜✓":r===false?"猜✗":"猜";
+  });
+}
+function renderQ(){
+  $("questions").innerHTML=Q.map(q=>{
+    const c=checked[q.id];
+    let h=`<article class="box card${activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:${color(Q.indexOf(q))}">${q.id}</span>${q.stem}</h2>`;
+    h+=q.opts.map((o,i)=>{
+      let cls="opt";
+      if(c){if(i===q.ans)cls+=" right";else if(i===c.pick)cls+=" wrong"}else if(picks[q.id]===i)cls+=" sel";
+      return `<button type="button" class="${cls}" data-opt="${i}" ${c?"disabled":""}>(${L(i)}) ${o}${c&&q.traps[i]?`<span class="trap">${q.traps[i]}</span>`:""}</button>`;
+    }).join("");
+    h+=`<div class="status">已標記證據句：${evidence[q.id].size} 句${activeQ===q.id?"（目前作答中）":""}</div>`;
+    h+=c?`<div class="result"><b>${c.pick===q.ans?"答對了！":"再想想。"}正確答案：(${L(q.ans)})</b><br>${q.why}<br>證據命中：${c.hits} / ${q.ev.length} 句${c.extra?`，另多選 ${c.extra} 句`:""}</div>`
+       :`<button type="button" class="main" data-check="${q.id}">核對答案與證據</button>`;
+    return h+"</article>";
+  }).join("");
+}
+function stats(){
+  const done=Q.filter(q=>checked[q.id]);
+  const right=done.filter(q=>checked[q.id].pick===q.ans).length;
+  const g=Object.entries(classicDone), gr=g.filter(x=>x[1]).length;
+  return {
+    mc:`答對 ${right} / ${Q.length}（已核對 ${done.length} 題）`,
+    guess:`答對 ${gr} / ${g.length}（全部 ${n} 句）`,
+    ev:Q.map(q=>{const c=checked[q.id];return `${q.id}：${c?c.hits+"/"+q.ev.length+"句"+(c.extra?"（多選"+c.extra+"）":""):"未核對"}`}).join("；"),
+    wrong:Q.map(q=>{const c=checked[q.id];if(!c)return `${q.id}題 未核對`;return c.pick===q.ans?null:`${q.id}題 選${L(c.pick)}（${q.traps[c.pick]}）`}).filter(Boolean).join("；")||"無",
+    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).join("\n")||"無"
+  };
+}
+function report(){
+  const s=stats();
+  return `【${TITLE}】\n學生：${$("who").value.trim()||"未填"}\n選擇題：${s.mc}\n文言猜義：${s.guess}\n證據定位：${s.ev}\n錯題與陷阱：${s.wrong}\n猜錯的句子：\n${s.wg}`;
+}
+function renderSummary(){
+  const s=stats();
+  $("summary").innerHTML=`選擇題：${s.mc}<br>文言猜義答對數：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
+  if(!$("report").hidden)$("report").value=report();
+  $("barText").textContent=`第${activeQ}題｜已選 ${evidence[activeQ].size} 句`;
+}
+function render(){renderText();renderQ();renderSummary()}
+function changed(){sent=false;$("send").disabled=false;$("sendStatus").textContent=""}
+
+let tt;
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",2500)}
+const go = el => el.scrollIntoView({behavior:"smooth",block:"center"});
+
+function clickSentence(sid){
+  const hit=qOf(sid);
+  if(hit.length){toast("此句是第"+hit.map(q=>q.id).join("、")+"題的證據句")}
+  if(checked[activeQ]&&hit.length){
+    activeQ=hit[0].id;render();
+    $("card"+activeQ).scrollIntoView({behavior:"smooth",block:"nearest"});return;
+  }
+  const set=evidence[activeQ];
+  set.has(sid)?set.delete(sid):set.add(sid);
+  render();
+}
+let lastGuess;
+function openGuess(sid){
+  lastGuess=sid;
+  const d=S[sid], r=classicDone[sid];
+  $("modalBox").innerHTML=`<h2>這句話是什麼意思？</h2><p>${d.text}</p>`+
+    d.opts.map((o,i)=>`<button type="button" class="opt${r!==undefined&&i===d.ans?" right":""}" data-a="${i}" ${r!==undefined?"disabled":""}>${o}</button>`).join("")+
+    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次猜錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"")+
+    `<p><button type="button" class="sub" data-close>關閉</button></p>`;
+  $("modal").classList.add("show");
+  $("modalBox").querySelector("button:not(:disabled)").focus();
+}
+function closeModal(){$("modal").classList.remove("show");document.querySelector(`[data-g="${lastGuess}"]`)?.focus({preventScroll:true})}
+
+$("text").addEventListener("click",e=>{
+  const g=e.target.closest("[data-g]");
+  if(g){e.stopPropagation();openGuess(g.dataset.g);return}
+  const s=e.target.closest("[data-sid]");
+  if(s)clickSentence(s.dataset.sid);
+});
+$("text").addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ")&&e.target.dataset.sid){e.preventDefault();clickSentence(e.target.dataset.sid)}
+});
+$("modal").addEventListener("click",e=>{
+  if(e.target===$("modal")||e.target.closest("[data-close]"))return closeModal();
+  const a=e.target.closest("[data-a]");
+  if(a&&classicDone[lastGuess]===undefined){
+    classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
+    changed();render();openGuess(lastGuess);
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+$("questions").addEventListener("click",e=>{
+  const card=e.target.closest("[data-q]");if(!card)return;
+  activeQ=+card.dataset.q;
+  const q=Q.find(x=>x.id===activeQ), o=e.target.closest("[data-opt]");
+  let jump=null;
+  if(o&&!checked[q.id]){picks[q.id]=+o.dataset.opt;changed()}
+  if(e.target.closest("[data-check]")){
+    if(picks[q.id]===undefined)toast("請先選一個答案");
+    else{
+      const mine=[...evidence[q.id]], hits=mine.filter(s=>q.ev.includes(s)).length;
+      checked[q.id]={pick:picks[q.id],hits,extra:mine.length-hits};
+      jump=q.ev[0];changed();
+    }
+  }
+  render();
+  if(jump)go(document.querySelector(`[data-sid="${jump}"]`));
+});
+$("bar").addEventListener("click",e=>{
+  const g=e.target.dataset.go;if(!g)return;
+  (g==="card"?$("card"+activeQ):$("passage")).scrollIntoView({behavior:"smooth",block:"start"});
+});
+
+function formTarget(){
+  try{
+    const u=new URL(PREFILL_LINK), map={};
+    u.searchParams.forEach((v,k)=>{if(k.startsWith("entry."))map[v.trim().replace("記錄","紀錄")]=k});
+    if(u.hostname!=="docs.google.com"||!u.pathname.endsWith("/viewform"))return null;
+    if(!["姓名","選擇題","猜義","證據","錯題","完整紀錄"].every(k=>map[k]))return null;
+    return {url:u.origin+u.pathname.replace(/viewform$/,"formResponse"),map};
+  }catch(e){return null}
+}
+async function copyReport(){
+  const t=$("report");t.hidden=false;t.value=report();
+  try{await navigator.clipboard.writeText(t.value);return true}
+  catch(e){t.select();try{return document.execCommand("copy")}catch(x){return false}}
+}
+$("copy").onclick=async()=>toast(await copyReport()?"已複製，可貼給老師":"無法自動複製，請長按下方文字複製");
+$("send").onclick=async()=>{
+  if(sent)return;
+  const who=$("who").value.trim(), st=$("sendStatus");
+  if(!who){$("who").focus();return toast("請先填班級座號姓名")}
+  if(Object.keys(checked).length<Q.length&&!confirm("還有題目沒有核對，確定要傳送嗎？"))return;
+  $("report").hidden=false;$("report").value=report();
+  const f=formTarget();
+  if(!f){st.textContent="⚠️ 尚未連接 Google 表單，紀錄沒有送出。請按「複製紀錄」傳給老師。";return}
+  const s=stats(), body=new URLSearchParams();
+  [["姓名",who],["選擇題",s.mc],["猜義",s.guess],["證據",s.ev],["錯題",s.wrong],["完整紀錄",report()]].forEach(([k,v])=>body.append(f.map[k],v));
+  $("send").disabled=true;st.textContent="傳送中…";
+  try{
+    await fetch(f.url,{method:"POST",mode:"no-cors",body});
+    sent=true;st.textContent="✅ 已送出紀錄。";
+  }catch(e){
+    $("send").disabled=false;st.textContent="❌ 傳送失敗，請檢查網路後再按一次，或按「複製紀錄」傳給老師。";
+  }
+};
+$("who").oninput=()=>{changed();renderSummary()};
+$("reset").onclick=()=>{
+  if(!confirm("確定清除全部作答，重新開始？"))return;
+  init();$("who").value="";$("report").hidden=true;changed();render();scrollTo(0,0);
+};
+$("title").textContent=document.title=TITLE;
+$("intro").textContent=INTRO;
+$("legend").innerHTML=Q.map((q,i)=>`<span><i style="background:${color(i)}"></i>第${q.id}題證據</span>`).join("")+'<span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span>';
+init();render();
+</script>
+</body>
+</html>
