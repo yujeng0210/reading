@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>學測國文閱讀定位與文言猜義練習器</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#262626;--line:#e6e0d4;--mute:#6f6a60;--pick:#dbe6ff;--pickline:#4a6fd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;padding-bottom:64px}
+header,main,footer{max-width:1180px;margin:0 auto;padding:14px 16px}
+h1{font-size:1.25rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 8px}
+.guide{color:var(--mute);margin:0;font-size:.92rem}
+main{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#passage{position:sticky;top:8px;max-height:calc(100vh - 80px);overflow:auto}
+#passage p{text-indent:2em;margin:0 0 14px;font-size:1.08rem;line-height:2.15}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;margin-bottom:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.s{cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s:hover{background:#f1ede3}
+.s.ev{background:var(--c);text-decoration:underline;text-underline-offset:5px}
+.s.mine{outline:2px dashed var(--pickline);outline-offset:-1px}
+.s.mine:not(.ev){background:var(--pick)}
+.g{font:inherit;font-size:.7rem;line-height:1.4;text-indent:0;border:1px solid var(--line);background:#fbf9f3;color:var(--mute);border-radius:99px;padding:0 6px;margin:0 3px;cursor:pointer;vertical-align:2px}
+.g.ok{background:#e3f4e8;border-color:#6bb286;color:#1f6b3d}.g.no{background:#fbe9e6;border-color:#d98b7e;color:#963523}
+.card{margin-bottom:14px;border-width:2px;cursor:pointer;scroll-margin:12px}
+.card.active{border-color:var(--pickline);box-shadow:0 0 0 3px #4a6fd026}
+.tag{display:inline-block;border-radius:6px;padding:0 8px;font-weight:700;margin-right:6px}
+.opt{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;color:var(--ink)}
+.opt.sel{border-color:var(--pickline);background:var(--pick)}
+.opt.right{border-color:#3f9461;background:#e3f4e8}.opt.wrong{border-color:#c0503d;background:#fbe9e6}
+.opt:disabled{cursor:default}
+.trap{display:inline-block;font-size:.75rem;background:#f3e3c6;border-radius:4px;padding:0 6px;margin-left:4px}
+.main{font:inherit;background:#33415c;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.sub{font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.main:disabled{opacity:.5;cursor:default}
+.status{font-size:.88rem;color:var(--mute);margin:8px 0}
+.result{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;font-size:.93rem}
+input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+textarea{width:100%;height:220px;margin-top:10px}
+#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#modal.show{display:flex}
+#modal .box{width:100%;max-width:460px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:#262626;color:#fff;border-radius:8px;padding:8px 14px;font-size:.88rem;display:none;z-index:10;width:max-content;max-width:92vw}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1px solid var(--line);padding:8px 12px;display:none;gap:8px;align-items:center;justify-content:space-between;font-size:.88rem;z-index:9}
+@media(max-width:800px){main{grid-template-columns:1fr}#passage{position:static;max-height:none}#bar{display:flex}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<p class="guide">① 點選題目卡片 → ② 點選左邊原文當證據句 → ③ 按核對答案與證據；句尾「猜」練文言句意，「文意」練白話理解</p>
+</header>
+<main>
+<section class="box" id="passage">
+<div class="legend" id="legend"></div>
+<div id="text"></div>
+</section>
+<section id="questions"></section>
+</main>
+<footer>
+<div class="box">
+<h2>錯因摘要（傳給老師）</h2>
+<div id="summary"></div>
+<p><label>班級座號姓名：<input id="who" autocomplete="off" placeholder="例：二甲 05 王小明"></label></p>
+<button class="main" id="send">完成並傳送</button>
+<button class="sub" id="copy">複製紀錄</button>
+<button class="sub" id="reset">重新作答</button>
+<div class="status" id="sendStatus" role="status"></div>
+<textarea id="report" readonly hidden></textarea>
+</div>
+</footer>
+<div id="bar"><span id="barText"></span><span><button class="sub" data-go="passage">看原文</button> <button class="sub" data-go="card">看題目</button></span></div>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<script>
+/* ★ 老師設定：把 Google 表單的「預先填入連結」貼在下面引號中 */
+const PREFILL_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSfSzdtTS5gVASU2q7vP88h8pUFmwL5J_PmUx4A0noBTuWqAAA/viewform?usp=pp_url&entry.832964906=%E5%A7%93%E5%90%8D&entry.2004584128=%E9%81%B8%E6%93%87%E9%A1%8C&entry.699654410=%E7%8C%9C%E7%BE%A9&entry.1913046047=%E8%AD%89%E6%93%9A&entry.633287001=%E9%8C%AF%E9%A1%8C&entry.678759541=%E5%AE%8C%E6%95%B4%E8%A8%98%E9%8C%84";
+
+/* ===== 換題目只需要改這一區 ===== */
+const TITLE = "〈虬髯客傳〉與概念框架（114學測）";
+const INTRO = "(1)－(5)為題組。閱讀下文，回答(1)－(5)題。";
+const P = [[["張氏以髮長委地，立梳床前。", "張氏因頭髮長到垂地，站在床前梳頭。", "張氏把剪下的長髮丟在地上，坐在床邊整理。", "張氏因掉髮滿地，站在床前發愁。", "「以」是因為；「委地」是垂到地上。"], ["靖方刷馬，忽有一人，中形，赤髯而虬，乘蹇驢而來，投革囊於爐前，取枕攲臥，看張氏梳頭。", "李靖正在刷馬，忽然有個中等身材、紅色鬈鬍的人騎跛驢來，把皮袋丟在爐前，拿枕頭斜靠著看張氏梳頭。", "李靖正在刷驢，忽有紅臉大漢騎快馬來，把皮袋丟進爐中，倒頭就睡。", "李靖正要上馬，忽有白鬚老人牽驢來，在爐前鋪好枕頭休息。", "「虬」指鬍鬚蜷曲；「蹇」是跛；「攲臥」是斜躺。"], ["靖怒甚，未決，猶刷馬。", "李靖非常生氣，但還沒發作，仍繼續刷馬。", "李靖非常生氣，下定決心後丟下馬去理論。", "李靖雖然有些害怕，假裝沒看見而繼續刷馬。", "「未決」指尚未決定是否發作。"], ["張氏熟視其面，一手握髮，一手映身搖示靖，令勿怒。", "張氏仔細端詳那人的臉，一手握著頭髮，一手藏在身後向李靖搖手，要他別生氣。", "張氏怒視那人，一手抓頭髮，一手指著李靖要他趕人。", "張氏瞄了那人一眼，雙手遮臉，示意李靖快逃。", "「熟視」是仔細看；「映身」是以身體遮掩。"], ["急急梳頭畢，斂衽前問其姓。", "她趕緊梳完頭，整理衣襟上前請問對方姓氏。", "她慢慢梳好頭，拉起衣袖詢問對方來意。", "她急忙收起梳子，脫下外衣詢問對方姓名與官職。", "「斂衽」是整理衣襟行禮。"], ["臥客答曰：「姓張。」", "斜躺的客人回答說：「我姓張。」", "臥病的客人回答說：「我在找姓張的人。」", "客人躺著反問：「你姓張嗎？」", "「臥客」指斜躺著的客人。"], ["對曰：「妾亦姓張，合是妹。」", "張氏回應：「我也姓張，應該算是妹妹。」", "張氏回應：「我的丈夫姓張，您該是他的兄弟。」", "張氏回應：「我原本姓張，可惜和您無法相認。」", "「妾」是女子自稱；「合是」意為應當是。"], ["遽拜之。", "立刻向他行禮拜見。", "於是拜託他離開。", "突然跪下向他求饒。", "「遽」是立刻、急忙；「拜」是行禮。"], ["……張氏遙呼曰：「李郎且來拜三兄！」", "張氏遠遠喊道：「李郎快來拜見三哥！」", "張氏遠遠喊道：「李郎暫且別過來打擾三哥！」", "張氏遠遠喊道：「李郎快來拜這三位兄長！」", "「三兄」指排行第三的兄長。"], ["靖驟拜之，遂環坐。", "李靖急忙上前行禮，三人於是圍坐。", "李靖屢次推辭行禮，三人各自坐開。", "李靖突然下拜，眾人圍住他坐下。", "「驟」是急忙；「環坐」是圍坐。"], ["曰：「煮者何肉？」", "虬髯客問：「煮的是什麼肉？」", "虬髯客問：「是誰在煮肉？」", "虬髯客問：「肉要煮到什麼時候？」", "「煮者何肉」即所煮的是何種肉。"], ["曰：「羊肉，計已熟矣。」", "回答：「是羊肉，估計已經熟了。」", "回答：「是羊肉，打算等一下再煮。」", "回答：「是羊肉，計算價錢後就能吃。」", "「計」是估計。"], ["客曰：「飢甚！」", "虬髯客說：「餓極了！」", "虬髯客說：「氣壞了！」", "虬髯客說：「累得很！」", "「飢甚」即非常餓。"], ["靖出市胡餅。", "李靖出門買胡餅。", "李靖到市場賣胡餅。", "李靖出城借胡餅。", "「市」作動詞，指購買。"], ["客抽腰間匕首，切肉共食。", "虬髯客抽出腰間匕首，切肉一起吃。", "虬髯客拔出匕首，逼眾人分肉給他。", "虬髯客抽出腰帶，把肉綁起來帶走。", "「切肉共食」是切肉分享。"], ["……客曰：「觀李郎之行，貧士也，何以致斯異人？」", "虬髯客說：「看李郎的樣子是個窮書生，怎能得到這樣出眾的女子？」", "虬髯客說：「看李郎的行李很少，為何不帶僕人？」", "虬髯客說：「看李郎品行不佳，為何能結交奇人？」", "「斯異人」指張氏這位不尋常的女子。"], ["曰：「靖雖貧，亦有心者焉。", "李靖說：「我雖貧窮，也是個有抱負的人。", "李靖說：「我雖貧窮，卻是個有善心的人。", "李靖說：「我雖貧窮，但有人真心待我。", "「有心」指有志向、抱負。"], ["他人見問，固不言，兄之問，則無隱耳。」", "別人問起，我必定不說；兄長您問，我就不隱瞞了。」", "別人沒問過我，只有兄長問，所以我不知如何回答。」", "別人問我，我都坦白；兄長問我，反而要保密。」", "「固」是一定；「無隱」是不隱瞞。"], ["具言其由。", "李靖詳細說出事情的經過。", "李靖只說了部分理由。", "李靖寫下自己的來歷。", "「具」是詳細；「由」是原委。"], ["曰：「然則將何之？」", "虬髯客問：「那麼你們打算到哪裡去？」", "虬髯客問：「然而你們為何要走？」", "虬髯客問：「既然如此，你們從哪裡來？」", "「將何之」即將往何處去。"], ["曰：「將避地太原。」", "回答：「打算到太原避一避。」", "回答：「將軍要派兵避開太原。」", "回答：「準備避開太原，另尋他處。」", "「將避地太原」指前往太原避禍。"], ["客曰：「然，吾故謂非君所能致也。」", "虬髯客說：「是啊，我本來就認為這樣的佳人不是你能招來的。」", "虬髯客說：「不過我故意告訴你，太原是去不得的。」", "虬髯客說：「當然，我早就知道你沒辦法走到太原。」", "「所能致」指能夠得到、招致，承接前面的「異人」。"], ["曰：「有酒乎？」", "虬髯客問：「有酒嗎？」", "虬髯客問：「你會喝酒嗎？」", "虬髯客問：「酒是誰帶的？」", "直接詢問有沒有酒。"], ["靖曰：「主人西則酒肆也。」", "李靖說：「旅舍西邊就是酒店。」", "李靖說：「店主人往西邊買酒去了。」", "李靖說：「主人家的酒放在西廂房。」", "「主人」指旅舍；「酒肆」是酒店。"], ["靖取酒一斗，酒既巡，客曰：「吾有少下酒物，李郎能同之乎？」", "李靖買來一斗酒，喝過一輪後，虬髯客說：「我有些下酒菜，李郎能一起吃嗎？」", "李靖拿出家藏的酒，喝醉後虬髯客問：「你能替我買下酒菜嗎？」", "李靖喝了一斗酒，虬髯客勸他：「少配點菜，你能喝更多嗎？」", "「酒既巡」指斟酒一輪之後。"], ["靖曰：「不敢。」", "李靖說：「不敢當。」", "李靖說：「我不敢吃。」", "李靖說：「我不敢相信。」", "「不敢」在此是謙辭，下文李靖與他共食。"], ["於是開革囊，取一人頭並心肝，卻頭囊中，以匕首切心肝共食之。", "虬髯客打開皮袋，取出一顆人頭和心肝，又把人頭放回袋中，用匕首切心肝一起吃。", "虬髯客打開皮袋，取出獸頭和內臟，煮熟後請眾人吃。", "虬髯客打開皮袋，拿出人頭給李靖看後，獨自吃掉心肝。", "「卻」是退回、放回。"], ["曰：「此人天下負心者，銜之十年，今始獲，吾憾釋矣。」", "虬髯客說：「這是天下最忘恩負義的人，我恨了他十年，今天才抓到，心中怨恨消除了。」", "虬髯客說：「這人欠我債十年，今天才收回，我不再遺憾。」", "虬髯客說：「這人辜負天下人，我追隨他十年，今天終於懂他了。」", "「銜」指懷恨在心；「釋」是消除。"], ["又曰：「觀李郎儀形器宇，真丈夫也。」", "又說：「看李郎的儀表氣度，真是大丈夫。」", "又說：「看李郎的穿著器物，真像富貴人家。」", "又說：「看李郎的禮儀舉止，真是個好丈夫。」", "「儀形器宇」指儀表與胸襟氣度。"]], [["貼這段〈虬髯客傳〉，是打算討論明天的報告？", "A 推測貼出這段文章，是為了討論明天的報告。", "A 抱怨大家都沒讀過這篇文章。", "A 宣布明天的報告已經取消。", "由對方貼的文章推測其用意，是詢問確認。"]], [["有默契。", "肯定對方猜中了自己的想法。", "批評對方太自以為是。", "表示雙方約定要一起缺席。", "「有默契」指不用明說也能理解。"], ["我們現在完全沒主題、沒框架……", "說明目前報告還沒有方向與架構。", "表示報告已完成，只差題目。", "主張報告不需要任何主題。", "「完全沒主題、沒框架」是在說困境。"]], [["那就拿「概念框架」當框架吧！", "提議用「概念框架」作為報告的組織方向。", "建議放棄報告，改做其他事。", "要求對方先畫出一張版面邊框。", "第一個「框架」是主題，第二個指報告架構。"]], [["什麼？", "表示沒聽清或沒理解對方的提議。", "表示非常贊同對方的提議。", "要求對方把話題換掉。", "以反問表達疑惑。"], ["不懂！", "直接說明自己無法理解。", "表示自己不願意參與。", "指責對方說謊。", "對「概念框架」缺少理解。"]], [["凡是理解、思考，都需要概念框架。", "理解與思考都必須依靠概念框架。", "只有讀書考試時才需要概念框架。", "概念框架會讓人無法思考。", "「凡是」表示普遍情形。"], ["剛才你說「有默契」，就是明白對方有相同的理解框架；又說「不懂」，則是缺乏理解對方的框架。", "以剛才的對話為例：懂或不懂，關鍵在是否掌握對方的理解框架。", "說明「有默契」和「不懂」意思相同。", "批評說「不懂」的人不夠用心。", "用眼前實例解釋抽象概念。"], ["框架不同的人，很容易雞同鴨講。", "彼此框架不同，容易各說各話、無法溝通。", "框架不同的人，絕對不可能合作。", "框架相同的人，很容易吵架。", "「雞同鴨講」比喻溝通不良。"], ["若不試著接近對方的框架，就無法消除隔閡。", "要消除隔閡，須嘗試理解對方的框架。", "要消除隔閡，必須逼對方接受自己的框架。", "只要保持距離，隔閡自然會消失。", "「若不……就無法」指出必要條件。"]], [["這麼說，《西遊記》的唐僧剛收孫悟空為徒時，曾因為孫悟空打死強盜大吵一架，就是沒有相同理解框架。", "舉唐僧與孫悟空的爭吵為例，說明理解框架不同會造成衝突。", "說明唐僧收徒時就知道兩人必定分手。", "指出兩人爭吵是因為強盜欺騙了他們。", "用《西遊記》事例呼應前面的觀點。"], ["孫悟空強調那是正當防衛，唐僧則認為打劫罪不致死，不該傷人性命。", "兩人對打死強盜的判斷不同：一方認為是自衛，一方認為不應殺人。", "兩人都認為強盜該死，只是爭誰動手。", "孫悟空後悔殺人，唐僧替他辯護。", "呈現兩種不同的理解框架。"]], [["唐僧斥責孫悟空沒有慈悲好善之心，「去不得西天，做不得和尚」，也出自特定的身分框架。", "唐僧的責備是從「取經僧人應有的樣子」出發。", "唐僧的責備是擔心自己被官府追捕。", "唐僧認為孫悟空根本不想學法術。", "「身分框架」指某身分應有的言行。"]], [["哈！", "以笑聲回應對方的舉例，語帶調侃。", "表達強烈的憤怒。", "表示悲傷與失望。", "「哈」帶出輕鬆打趣的語氣。"], ["你們不打遊戲去看《西遊記》？", "打趣對方竟然沒打遊戲，而是在讀《西遊記》。", "邀請對方一起打《西遊記》遊戲。", "質疑對方沒有看過《西遊記》。", "反問句表示驚訝與調侃。"], ["不過，身分確實是人際關係的常見框架。", "認同對方，並指出身分是人際互動中常見的框架。", "反駁對方，認為身分與人際關係無關。", "主張身分是唯一的框架。", "「不過」在此把話題拉回正題。"], ["「你是哥哥，怎不讓弟弟？」就是在設定兄長本分框架。", "舉例說明：以「哥哥」身分要求對方盡兄長本分。", "說明兄弟之間不必互相禮讓。", "批評弟弟總是欺負哥哥。", "用日常用語說明身分框架的設定。"], ["紅拂去找李靖並說「願託喬木」，則是引導對方走進終身伴侶的框架。", "紅拂以託身之語，引導李靖接受彼此為終身伴侶。", "紅拂請李靖幫她種一棵高大的樹。", "紅拂希望認李靖作兄長。", "「喬木」比喻可依靠的對象。"]], [["孫悟空氣得丟下師父，本想回花果山，但東海龍王提醒他：若不保護唐僧，「到底是個妖仙，休想得成正果」。", "孫悟空氣走後，東海龍王提醒他：不保護唐僧就只是妖仙，難以修成正果。", "東海龍王勸孫悟空留在花果山當妖仙。", "唐僧請龍王命令孫悟空回來。", "龍王以身分高下引導他思考。"], ["孫悟空想了想，選擇回唐僧身邊。", "孫悟空考慮後，決定回到唐僧身邊。", "孫悟空考慮後，決定獨自去西天。", "孫悟空沒有多想，就回花果山。", "「想了想」表示權衡取捨。"]], [["當初他大鬧天宮，得到「弼馬溫」一職，又棄官自封「齊天大聖」，應該也是在找合適的身分框架。", "孫悟空過去爭取官職名號，也是在尋找適合自己的身分。", "孫悟空大鬧天宮只是為了好玩。", "孫悟空始終滿意天宮給他的職位。", "以「弼馬溫」與「齊天大聖」的更換為證。"]], [["人們常說要跳脫框架，活出自我。", "一般人常主張擺脫限制、做自己。", "作者斷定框架一定有害。", "人們常說要遵守所有規範。", "先提出常見說法，下文再加以思辨。"], ["但孫悟空若不走進「西天取經」的框架，就成不了「鬥戰聖佛」。", "孫悟空正是進入取經的框架，才有後來的成就。", "孫悟空拒絕取經，才得以成佛。", "取經的框架妨礙了孫悟空的發展。", "「若不……就」說明框架的成全作用。"], ["人們即使能擺脫一個框架，也無法擺脫所有框架。", "人可以換掉某個框架，卻不可能完全沒有框架。", "人只要努力，就能擺脫一切框架。", "人一旦進入框架，就永遠不能改變。", "區分「一個框架」與「所有框架」。"], ["甚至可以說，若沒活在某個框架裡，可能也不知道什麼是自我肯定的方式。", "框架可能是人用來認識並肯定自我的依據。", "有框架的人一定缺乏自信。", "沒有框架的人最清楚如何肯定自己。", "「甚至」把論點再推進一層。"]]];
+const Q = [{"id": 1, "no": "1", "stem": "下列①、②「→」後，是就前人名言所提出的看法。關於這兩項看法是否符合上文觀點，最適當的研判是：（單選題）<br>①「你可以從外表的美評論一朵花或一隻蝴蝶，但不能以此評論一個人。」→人其實不適合以任何框架「評論」，有框架反而會壓抑才能的發揮。<br>②「這世界不是缺少美，而是缺少發現美的眼睛。」→發現與否，其實無關眼睛構造，而是得先具備「看見」某個事物的概念框架，才能發現它的美。", "ans": 3, "ev": ["s36", "s54"], "opts": ["①、②皆符合", "①、②皆不符合", "①符合，②不符合", "①不符合，②符合"], "traps": ["偷換概念", "與原文相反", "與原文相反", null], "why": "①所引名言談的是不能以貌取人，推不出「不適合用框架」；②符合「理解、思考都需要概念框架」。"}, {"id": 2, "no": "2", "stem": "下列文句，意在表達「有其他概念框架可以選擇」的是：（單選題）", "ans": 3, "ev": ["s50", "s53"], "opts": ["河內凶，則移其民於河東，移其粟於河內。河東凶，亦然", "竊慕管夫人之墨竹，紙上生風；敢藉陶彭澤之黃花，圖中寫影", "彼節者有間，而刀刃者無厚，以無厚入有間，恢恢乎其於遊刃必有餘地矣", "若亡鄭而有益於君，敢以煩執事。越國以鄙遠，君知其難也，焉用亡鄭以陪鄰"], "traps": ["偷換概念", "無中生有", "過度推論", null], "why": "燭之武指出秦伯除了助晉滅鄭，還有「保留鄭國」的其他考量可選。"}, {"id": 3, "no": "3①", "stem": "上文中，虬髯客、孫悟空的某些行為，曾讓李靖、唐僧動怒，請回答下列問題：<br>①李靖基於什麼身分框架，對虬髯客「取枕攲臥，看張氏梳頭」動怒？虬髯客這項舉動為何讓李靖如此介意？", "ans": 1, "ev": ["s2", "s3"], "opts": ["主人身分；陌生男子未付錢就占用自家床鋪，侵占財物", "丈夫身分；陌生男子斜躺看妻子梳頭，無禮且有冒犯之意", "兄長身分；陌生男子對妹妹無禮，損害張家的名聲", "朋友身分；舊識故意不打招呼，讓李靖覺得受到冷落"], "traps": ["偷換概念", null, "無中生有", "無中生有"], "why": "李靖與張氏同行如夫妻，陌生男子斜臥看她梳頭，逾越分際。"}, {"id": 4, "no": "3②", "stem": "上文中，虬髯客、孫悟空的某些行為，曾讓李靖、唐僧動怒，請回答下列問題：<br>②唐僧對孫悟空打死強盜如此介意，是因為此舉損害了他所認定的什麼身分框架與特質？", "ans": 0, "ev": ["s41", "s42"], "opts": ["出家人身分；慈悲好善的特質", "官府差役身分；執法嚴明的特質", "徒弟身分；絕對服從師命的特質", "護衛身分；英勇善戰的特質"], "traps": [null, "無中生有", "偷換概念", "與原文相反"], "why": "唐僧責備他「做不得和尚」，可知是出家人應有的慈悲。"}, {"id": 5, "no": "4①", "stem": "上文中，紅拂、東海龍王均曾以身分框架來引導虬髯客、孫悟空，請回答下列問題：<br>①紅拂對於虬髯客攲臥相視，採取什麼身分框架來界定彼此？她「遽拜之」的舉動，是什麼用意？", "ans": 2, "ev": ["s7", "s8"], "opts": ["夫妻；先表明已婚，要求虬髯客立刻離開旅舍", "主客；以待客之禮款待他，藉機打探他的財物", "兄妹；先定下名分，斷絕男女之想，也讓李靖安心", "兄妹；盼他出錢資助，讓李靖從此脫離貧困"], "traps": ["偷換概念", "無中生有", null, "過度推論"], "why": "「合是妹」「遽拜之」是搶先確立兄妹關係。"}, {"id": 6, "no": "4②", "stem": "上文中，紅拂、東海龍王均曾以身分框架來引導虬髯客、孫悟空，請回答下列問題：<br>②東海龍王的提醒，讓孫悟空在「仙」的身分框架下，有何取與捨的領悟？", "ans": 1, "ev": ["s48", "s49"], "opts": ["要當齊天大聖，須捨取經的辛勞，回花果山稱王", "要修成正果，須捨花果山的自在，回去保護唐僧", "要保住仙人身分，須捨棄一切框架，活出自我", "要修成正果，須捨棄所有本領，事事聽從龍王"], "traps": ["與原文相反", null, "偷換概念", "範圍放大"], "why": "龍王點出不保唐僧「休想得成正果」，悟空因此回頭。"}, {"id": 7, "no": "5①", "stem": "上文中，虬髯客一度看不起李靖，後來才改變看法，請回答下列問題：<br>①虬髯客問李靖「何以致斯異人」，透露了他推測李靖也許不是等閒之輩，他如此推測的前提是什麼？", "ans": 0, "ev": ["s16"], "opts": ["李靖是貧士，卻有出眾女子相隨", "李靖是富商，卻甘願住在旅舍", "李靖是武將，卻親自動手刷馬", "李靖是貧士，卻能買酒款待人"], "traps": [null, "與原文相反", "無中生有", "偷換概念"], "why": "「貧士也，何以致斯異人」：條件與際遇不相稱。"}, {"id": 8, "no": "5②", "stem": "上文中，虬髯客一度看不起李靖，後來才改變看法，請回答下列問題：<br>②虬髯客進一步觀察李靖的「儀形器宇」，認為他的哪些表現符合「真丈夫」框架？下列「表現→特質」的配對，何者最適當？<br>示例：表現「自言貧而有心」→特質「雖然尚未顯達，卻胸懷大志」。", "ans": 2, "ev": ["s27", "s29"], "opts": ["出門買胡餅待客→家境富裕，出手闊綽", "見客看妻梳頭而怒→行事果決，當場拔刀", "與虬髯客共食心肝→膽識過人，處變不驚", "自言將避地太原→野心勃勃，決意起兵"], "traps": ["與原文相反", "無中生有", null, "過度推論"], "why": "乍見人頭仍能共食，虬髯客其後稱許「真丈夫」。"}];
+/* ===== 資料區結束 ===== */
+const COLORS = ["#ffeea3","#c9f0d9","#cfe8fb","#f8d5e2","#e6dbf8","#ffdcbf","#d9efc2","#d5dcf7"];
+const color = i => COLORS[i % COLORS.length];
+
+const S = {}; let n = 0;
+const $ = id => document.getElementById(id);
+const L = i => "ABCD"[i];
+let activeQ, picks, evidence, checked, classicDone, sent;
+function init(){activeQ=Q[0].id;picks={};evidence=Object.fromEntries(Q.map(q=>[q.id,new Set]));checked={};classicDone={};sent=false}
+
+const WHO = ["",..."ABCBCABCABC"]; /* 各段說話者 */
+$("text").innerHTML = P.map((par,pi)=>"<p>"+(WHO[pi]?"<b>"+WHO[pi]+"：</b>":"")+par.map(d=>{
+  const sid="s"+(++n);
+  /* 選項順序固定打散 */
+  const order=[[0,1,2],[1,0,2],[2,1,0]][n%3];
+  S[sid]={text:d[0],opts:order.map(i=>d[i+1]),ans:order.indexOf(0),why:d[4]};
+  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">${+sid.slice(1)>=30?"文意":"猜"}</button>`;
+}).join("")+"</p>").join("");
+
+const MODERN = 30; /* 第30句起為白話對話 */
+const modern = sid => +sid.slice(1)>=MODERN;
+const word = sid => modern(sid)?"文意":"猜";
+const qno = q => q.no||q.id;
+const qOf = sid => Q.filter(q=>checked[q.id]&&q.ev.includes(sid));
+const first = sid => +sid.slice(1);
+
+function renderText(){
+  document.querySelectorAll(".s").forEach(el=>{
+    const sid=el.dataset.sid, hit=qOf(sid);
+    if(hit.length)el.style.setProperty("--c",color(Q.indexOf(hit[0])));
+    el.className="s"+(hit.length?" ev":"")+(evidence[activeQ].has(sid)?" mine":"");
+    el.setAttribute("aria-pressed",evidence[activeQ].has(sid));
+    el.title=hit.length?"第"+hit.map(qno).join("、")+"題的證據句":"";
+  });
+  document.querySelectorAll(".g").forEach(b=>{
+    const r=classicDone[b.dataset.g];
+    b.className="g"+(r===true?" ok":r===false?" no":"");
+    b.textContent=word(b.dataset.g)+(r===true?"✓":r===false?"✗":"");
+  });
+}
+function renderQ(){
+  $("questions").innerHTML=Q.map(q=>{
+    const c=checked[q.id];
+    let h=`<article class="box card${activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:${color(Q.indexOf(q))}">${qno(q)}</span>${q.stem}</h2>`;
+    h+=q.opts.map((o,i)=>{
+      let cls="opt";
+      if(c){if(i===q.ans)cls+=" right";else if(i===c.pick)cls+=" wrong"}else if(picks[q.id]===i)cls+=" sel";
+      return `<button type="button" class="${cls}" data-opt="${i}" ${c?"disabled":""}>(${L(i)}) ${o}${c&&q.traps[i]?`<span class="trap">${q.traps[i]}</span>`:""}</button>`;
+    }).join("");
+    h+=`<div class="status">已標記證據句：${evidence[q.id].size} 句${activeQ===q.id?"（目前作答中）":""}</div>`;
+    h+=c?`<div class="result"><b>${c.pick===q.ans?"答對了！":"再想想。"}正確答案：(${L(q.ans)})</b><br>${q.why}<br>證據命中：${c.hits} / ${q.ev.length} 句${c.extra?`，另多選 ${c.extra} 句`:""}</div>`
+       :`<button type="button" class="main" data-check="${q.id}">核對答案與證據</button>`;
+    return h+"</article>";
+  }).join("");
+}
+function stats(){
+  const done=Q.filter(q=>checked[q.id]);
+  const right=done.filter(q=>checked[q.id].pick===q.ans).length;
+  const g=Object.entries(classicDone), gr=g.filter(x=>x[1]).length;
+  return {
+    mc:`答對 ${right} / ${Q.length}（已核對 ${done.length} 題）`,
+    guess:[["文言猜義",false,MODERN-1],["文意理解",true,n-MODERN+1]].map(([name,m,all])=>{const x=g.filter(e=>modern(e[0])===m);return `${name} 答對 ${x.filter(e=>e[1]).length} / ${x.length}（共 ${all} 句）`}).join("；"),
+    ev:Q.map(q=>{const c=checked[q.id];return `${qno(q)}：${c?c.hits+"/"+q.ev.length+"句"+(c.extra?"（多選"+c.extra+"）":""):"未核對"}`}).join("；"),
+    wrong:Q.map(q=>{const c=checked[q.id];if(!c)return `${qno(q)}題 未核對`;return c.pick===q.ans?null:`${qno(q)}題 選${L(c.pick)}（${q.traps[c.pick]}）`}).filter(Boolean).join("；")||"無",
+    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).join("\n")||"無"
+  };
+}
+function report(){
+  const s=stats();
+  return `【${TITLE}】\n學生：${$("who").value.trim()||"未填"}\n選擇題：${s.mc}\n句意練習：${s.guess}\n證據定位：${s.ev}\n錯題與陷阱：${s.wrong}\n句意答錯的句子：\n${s.wg}`;
+}
+function renderSummary(){
+  const s=stats();
+  $("summary").innerHTML=`選擇題：${s.mc}<br>句意練習：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
+  if(!$("report").hidden)$("report").value=report();
+  $("barText").textContent=`第${qno(Q.find(q=>q.id===activeQ))}題｜已選 ${evidence[activeQ].size} 句`;
+}
+function render(){renderText();renderQ();renderSummary()}
+function changed(){sent=false;$("send").disabled=false;$("sendStatus").textContent=""}
+
+let tt;
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",2500)}
+const go = el => el.scrollIntoView({behavior:"smooth",block:"center"});
+
+function clickSentence(sid){
+  const hit=qOf(sid);
+  if(hit.length){toast("此句是第"+hit.map(qno).join("、")+"題的證據句")}
+  if(checked[activeQ]&&hit.length){
+    activeQ=hit[0].id;render();
+    $("card"+activeQ).scrollIntoView({behavior:"smooth",block:"nearest"});return;
+  }
+  const set=evidence[activeQ];
+  set.has(sid)?set.delete(sid):set.add(sid);
+  render();
+}
+let lastGuess;
+function openGuess(sid){
+  lastGuess=sid;
+  const d=S[sid], r=classicDone[sid];
+  $("modalBox").innerHTML=`<h2>${modern(sid)?"這句話的文意是什麼？":"這句話是什麼意思？"}</h2><p>${d.text}</p>`+
+    d.opts.map((o,i)=>`<button type="button" class="opt${r!==undefined&&i===d.ans?" right":""}" data-a="${i}" ${r!==undefined?"disabled":""}>${o}</button>`).join("")+
+    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次答錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"")+
+    `<p><button type="button" class="sub" data-close>關閉</button></p>`;
+  $("modal").classList.add("show");
+  $("modalBox").querySelector("button:not(:disabled)").focus();
+}
+function closeModal(){$("modal").classList.remove("show");document.querySelector(`[data-g="${lastGuess}"]`)?.focus({preventScroll:true})}
+
+$("text").addEventListener("click",e=>{
+  const g=e.target.closest("[data-g]");
+  if(g){e.stopPropagation();openGuess(g.dataset.g);return}
+  const s=e.target.closest("[data-sid]");
+  if(s)clickSentence(s.dataset.sid);
+});
+$("text").addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ")&&e.target.dataset.sid){e.preventDefault();clickSentence(e.target.dataset.sid)}
+});
+$("modal").addEventListener("click",e=>{
+  if(e.target===$("modal")||e.target.closest("[data-close]"))return closeModal();
+  const a=e.target.closest("[data-a]");
+  if(a&&classicDone[lastGuess]===undefined){
+    classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
+    changed();render();openGuess(lastGuess);
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+$("questions").addEventListener("click",e=>{
+  const card=e.target.closest("[data-q]");if(!card)return;
+  activeQ=+card.dataset.q;
+  const q=Q.find(x=>x.id===activeQ), o=e.target.closest("[data-opt]");
+  let jump=null;
+  if(o&&!checked[q.id]){picks[q.id]=+o.dataset.opt;changed()}
+  if(e.target.closest("[data-check]")){
+    if(picks[q.id]===undefined)toast("請先選一個答案");
+    else{
+      const mine=[...evidence[q.id]], hits=mine.filter(s=>q.ev.includes(s)).length;
+      checked[q.id]={pick:picks[q.id],hits,extra:mine.length-hits};
+      jump=q.ev[0];changed();
+    }
+  }
+  render();
+  if(jump)go(document.querySelector(`[data-sid="${jump}"]`));
+});
+$("bar").addEventListener("click",e=>{
+  const g=e.target.dataset.go;if(!g)return;
+  (g==="card"?$("card"+activeQ):$("passage")).scrollIntoView({behavior:"smooth",block:"start"});
+});
+
+function formTarget(){
+  try{
+    const u=new URL(PREFILL_LINK), map={};
+    u.searchParams.forEach((v,k)=>{if(k.startsWith("entry."))map[v.trim().replace("記錄","紀錄")]=k});
+    if(u.hostname!=="docs.google.com"||!u.pathname.endsWith("/viewform"))return null;
+    if(!["姓名","選擇題","猜義","證據","錯題","完整紀錄"].every(k=>map[k]))return null;
+    return {url:u.origin+u.pathname.replace(/viewform$/,"formResponse"),map};
+  }catch(e){return null}
+}
+async function copyReport(){
+  const t=$("report");t.hidden=false;t.value=report();
+  try{await navigator.clipboard.writeText(t.value);return true}
+  catch(e){t.select();try{return document.execCommand("copy")}catch(x){return false}}
+}
+$("copy").onclick=async()=>toast(await copyReport()?"已複製，可貼給老師":"無法自動複製，請長按下方文字複製");
+$("send").onclick=async()=>{
+  if(sent)return;
+  const who=$("who").value.trim(), st=$("sendStatus");
+  if(!who){$("who").focus();return toast("請先填班級座號姓名")}
+  if(Object.keys(checked).length<Q.length&&!confirm("還有題目沒有核對，確定要傳送嗎？"))return;
+  $("report").hidden=false;$("report").value=report();
+  const f=formTarget();
+  if(!f){st.textContent="⚠️ 尚未連接 Google 表單，紀錄沒有送出。請按「複製紀錄」傳給老師。";return}
+  const s=stats(), body=new URLSearchParams();
+  [["姓名",who],["選擇題",s.mc],["猜義",s.guess],["證據",s.ev],["錯題",s.wrong],["完整紀錄",report()]].forEach(([k,v])=>body.append(f.map[k],v));
+  $("send").disabled=true;st.textContent="傳送中…";
+  try{
+    await fetch(f.url,{method:"POST",mode:"no-cors",body});
+    sent=true;st.textContent="✅ 已送出紀錄。";
+  }catch(e){
+    $("send").disabled=false;st.textContent="❌ 傳送失敗，請檢查網路後再按一次，或按「複製紀錄」傳給老師。";
+  }
+};
+$("who").oninput=()=>{changed();renderSummary()};
+$("reset").onclick=()=>{
+  if(!confirm("確定清除全部作答，重新開始？"))return;
+  init();$("who").value="";$("report").hidden=true;changed();render();scrollTo(0,0);
+};
+$("title").textContent=document.title=TITLE;
+$("intro").textContent=INTRO;
+$("legend").innerHTML=Q.map((q,i)=>`<span><i style="background:${color(i)}"></i>第${qno(q)}題證據</span>`).join("")+'<span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span>';
+init();render();
+</script>
+</body>
+</html>
