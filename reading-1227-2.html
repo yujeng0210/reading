@@ -275,5 +275,12 @@ $("intro").textContent=INTRO;
 $("legend").innerHTML=Q.map((q,i)=>`<span><i style="background:${color(i)}"></i>第${qno(q)}題證據</span>`).join("")+'<span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span>';
 init();render();
 </script>
+<script>
+/* 開放日期（臺灣時間 0 時起）；網址加 ?preview 可供老師預覽 */
+if(Date.now()<Date.parse("2026-12-29T00:00:00+08:00")&&!new URLSearchParams(location.search).has("preview")){
+document.title="尚未開放";
+document.body.innerHTML='<main style="display:block;text-align:center;padding-top:80px"><h1>這篇練習 12/29 開放</h1><p><a href="./">回練習目錄</a></p></main>';
+}
+</script>
 </body>
 </html>

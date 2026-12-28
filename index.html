@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國文閱讀練習目錄</title>
+<style>
+body{margin:0;background:#faf8f4;color:#262626;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7}
+main{max-width:640px;margin:0 auto;padding:20px 16px}
+h1{font-size:1.3rem}
+ul{list-style:none;padding:0}
+a{display:flex;gap:14px;background:#fff;border:1px solid #e6e0d4;border-radius:12px;padding:14px 16px;margin-bottom:10px;color:inherit;text-decoration:none}
+a:hover{border-color:#4a6fd0}
+span{color:#6f6a60;min-width:3.2em}
+</style>
+</head>
+<body>
+<main>
+<h1>國文閱讀練習目錄</h1>
+<p>每天開放一篇。最新的練習在最上面，點一下開始作答。</p>
+<ul id="list"></ul>
+<script>
+/* [開放日期, 檔名, 題組名稱]：新增練習時在這裡加一行 */
+const LIST = [
+ [
+  "2026-12-28",
+  "reading-1227.html",
+  "《紅樓夢》黛玉進榮國府（109指考）"
+ ],
+ [
+  "2026-12-29",
+  "reading-1227-2.html",
+  "〈虬髯客傳〉與概念框架（114學測）"
+ ],
+ [
+  "2026-12-30",
+  "reading-1228.html",
+  "閱讀定位練習：殷長者・蝜蝂傳"
+ ]
+];
+const now = Date.now();
+document.getElementById("list").innerHTML = LIST
+  .filter(x => Date.parse(x[0]+"T00:00:00+08:00") <= now)
+  .reverse()
+  .map(x => `<li><a href="${x[1]}"><span>${+x[0].slice(5,7)}/${+x[0].slice(8)}</span>${x[2]}</a></li>`)
+  .join("");
+</script>
+</main>
+</body>
+</html>
