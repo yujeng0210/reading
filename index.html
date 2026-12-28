@@ -45,13 +45,15 @@ const LIST = [
  ]
 ];
 const now = Date.now();
+/* 老師預覽：目錄網址加 ?preview，全部解鎖 */
+const preview = new URLSearchParams(location.search).has("preview");
 /* 全部列出，新的在上；未到開放日的上鎖、不可點 */
 document.getElementById("list").innerHTML = [...LIST]
   .sort((a, b) => b[0].localeCompare(a[0]))
   .map(x => {
     const md = `${+x[0].slice(5,7)}/${+x[0].slice(8)}`;
-    return Date.parse(x[0]+"T00:00:00+08:00") <= now
-      ? `<li><a href="${x[1]}"><span>${md}</span>${x[2]}</a></li>`
+    return preview || Date.parse(x[0]+"T00:00:00+08:00") <= now
+      ? `<li><a href="${x[1]}${preview ? "?preview" : ""}"><span>${md}</span>${x[2]}</a></li>`
       : `<li><div class="lock" aria-disabled="true"><span>${md}</span>🔒 ${x[2]}（${md} 開放）</div></li>`;
   })
   .join("");
