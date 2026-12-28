@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>學測國文閱讀定位與文言猜義練習器</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#262626;--line:#e6e0d4;--mute:#6f6a60;--pick:#dbe6ff;--pickline:#4a6fd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;padding-bottom:64px}
+header,main,footer{max-width:1180px;margin:0 auto;padding:14px 16px}
+h1{font-size:1.25rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 8px}
+.guide{color:var(--mute);margin:0;font-size:.92rem}
+main{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#passage{position:sticky;top:8px;max-height:calc(100vh - 80px);overflow:auto}
+#passage p{text-indent:2em;margin:0 0 14px;font-size:1.08rem;line-height:2.15}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;margin-bottom:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.s{cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s:hover{background:#f1ede3}
+.s.ev{background:var(--c);text-decoration:underline;text-underline-offset:5px}
+.s.mine{outline:2px dashed var(--pickline);outline-offset:-1px}
+.s.mine:not(.ev){background:var(--pick)}
+.g{font:inherit;font-size:.7rem;line-height:1.4;text-indent:0;border:1px solid var(--line);background:#fbf9f3;color:var(--mute);border-radius:99px;padding:0 6px;margin:0 3px;cursor:pointer;vertical-align:2px}
+.g.ok{background:#e3f4e8;border-color:#6bb286;color:#1f6b3d}.g.no{background:#fbe9e6;border-color:#d98b7e;color:#963523}
+.card{margin-bottom:14px;border-width:2px;cursor:pointer;scroll-margin:12px}
+.card.active{border-color:var(--pickline);box-shadow:0 0 0 3px #4a6fd026}
+.tag{display:inline-block;border-radius:6px;padding:0 8px;font-weight:700;margin-right:6px}
+.opt{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;color:var(--ink)}
+.opt.sel{border-color:var(--pickline);background:var(--pick)}
+.opt.right{border-color:#3f9461;background:#e3f4e8}.opt.wrong{border-color:#c0503d;background:#fbe9e6}
+.opt:disabled{cursor:default}
+.trap{display:inline-block;font-size:.75rem;background:#f3e3c6;border-radius:4px;padding:0 6px;margin-left:4px}
+.main{font:inherit;background:#33415c;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.sub{font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.main:disabled{opacity:.5;cursor:default}
+.status{font-size:.88rem;color:var(--mute);margin:8px 0}
+.result{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;font-size:.93rem}
+input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+textarea{width:100%;height:220px;margin-top:10px}
+#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#modal.show{display:flex}
+#modal .box{width:100%;max-width:460px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:#262626;color:#fff;border-radius:8px;padding:8px 14px;font-size:.88rem;display:none;z-index:10;width:max-content;max-width:92vw}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1px solid var(--line);padding:8px 12px;display:none;gap:8px;align-items:center;justify-content:space-between;font-size:.88rem;z-index:9}
+@media(max-width:800px){main{grid-template-columns:1fr}#passage{position:static;max-height:none}#bar{display:flex}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<p class="guide">① 點選題目卡片 → ② 點選左邊原文當證據句 → ③ 按核對答案與證據；句尾「文意」可練白話句意</p>
+</header>
+<main>
+<section class="box" id="passage">
+<div class="legend" id="legend"></div>
+<div id="text"></div>
+</section>
+<section id="questions"></section>
+</main>
+<footer>
+<div class="box">
+<h2>錯因摘要（傳給老師）</h2>
+<div id="summary"></div>
+<p><label>班級座號姓名：<input id="who" autocomplete="off" placeholder="例：二甲 05 王小明"></label></p>
+<button class="main" id="send">完成並傳送</button>
+<button class="sub" id="copy">複製紀錄</button>
+<button class="sub" id="reset">重新作答</button>
+<div class="status" id="sendStatus" role="status"></div>
+<textarea id="report" readonly hidden></textarea>
+</div>
+</footer>
+<div id="bar"><span id="barText"></span><span><button class="sub" data-go="passage">看原文</button> <button class="sub" data-go="card">看題目</button></span></div>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<script>
+/* ★ 老師設定：把 Google 表單的「預先填入連結」貼在下面引號中 */
+const PREFILL_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSfSzdtTS5gVASU2q7vP88h8pUFmwL5J_PmUx4A0noBTuWqAAA/viewform?usp=pp_url&entry.832964906=%E5%A7%93%E5%90%8D&entry.2004584128=%E9%81%B8%E6%93%87%E9%A1%8C&entry.699654410=%E7%8C%9C%E7%BE%A9&entry.1913046047=%E8%AD%89%E6%93%9A&entry.633287001=%E9%8C%AF%E9%A1%8C&entry.678759541=%E5%AE%8C%E6%95%B4%E8%A8%98%E9%8C%84";
+
+/* ===== 換題目只需要改這一區 ===== */
+const TITLE = "嚴監生臨終（《儒林外史》）";
+const INTRO = "※閱讀下文，並回答下列問題";
+const P = [[["自此嚴監生的病，一日重似一日，再不回頭。", "從此嚴監生的病一天比一天重，再也沒有好轉", "嚴監生從此每天生病，卻不肯回家休養", "嚴監生的病時好時壞，拖了很多天", "「重似一日」是比前一天更重；「不回頭」指沒有轉好。"], ["……晚間擠了一屋的人，桌上點著一盞燈。", "晚上屋裡擠滿了人，桌上點著一盞燈", "晚上屋裡只有幾個人，每人拿著一盞燈", "晚上大家擠到屋外，把燈留在桌上", "「一屋的人」是滿屋子的人；「一盞燈」是後文的關鍵。"], ["嚴監生喉嚨裡，痰響得一進一出，一聲不倒一聲的，總不得斷氣，還把手從被單裡拏出來，伸著兩個指頭。", "他喉中痰聲時斷時續，一直嚥不了氣，還伸出兩根手指", "他痰聲漸漸停了，已經斷氣，手指還僵在被單外", "他咳出很多痰後好轉，伸手向家人要兩樣東西", "「總不得斷氣」是一直無法嚥氣；「拏」同「拿」。"], ["大姪子上前問道：「二叔！你莫不是還有兩個親人不曾見面？」", "大姪子問二叔是不是還有兩位親人沒見到", "大姪子告訴二叔，有兩位親人不願來見他", "大姪子問二叔是不是只想再見他們兩兄弟", "「莫不是」是「莫非是、是不是」的猜測語氣。"], ["他就把頭搖了兩三搖。", "他搖了幾下頭，表示大姪子猜錯了", "他點了兩三次頭，表示大姪子猜中了", "他痛得頭不停晃動，聽不見別人說話", "「搖頭」表示否定。"], ["二姪子走上前來問道：「二叔！莫不是還有兩筆銀子在那裡，不曾吩咐明白？」", "二姪子問二叔是不是有兩筆錢還沒交代清楚", "二姪子請二叔把兩筆銀子分給他", "二姪子說有兩筆欠債，二叔忘了還", "「吩咐明白」是交代清楚。"], ["他把兩眼睜的溜圓，把頭又狠狠的搖了幾搖，越發指得緊了。", "他瞪大眼睛用力搖頭，手指比得更急切", "他高興得睜大眼睛，手指慢慢放鬆下來", "他閉上眼睛輕輕點頭，手指指向二姪子", "「溜圓」是很圓；「越發」是更加。"], ["奶媽抱著哥子插口道：「老爺想是因兩位舅爺不在跟前，故此記念？」", "奶媽猜老爺是掛念兩位舅爺不在身邊", "奶媽說兩位舅爺正在掛念老爺", "奶媽猜老爺是不放心她懷裡抱的兩個孩子", "「哥子」指小少爺；「記念」是掛念。"], ["他聽了這話，把眼閉著搖頭，那手只是指著不動。", "他閉眼搖頭，手仍然一直那樣指著", "他閉眼點頭，手也跟著放了下來", "他聽完就昏睡過去，手再也舉不起來", "「只是」在這裡是「仍舊、一直」的意思。"], ["趙氏慌忙揩揩眼淚，……分開眾人，走上前道：「爺！只有我能知道你的心事。", "趙氏擦淚擠到前面，說只有她懂老爺的心事", "趙氏哭著推開眾人，要老爺只把心事告訴她", "趙氏忍著眼淚退到一旁，說沒人懂老爺的心事", "「揩」是擦；「分開眾人」是從人群中擠過去。"], ["你是為那燈盞裡點的是兩莖燈草，不放心，恐費了油；我如今挑掉一莖就是了。」", "你是嫌點兩根燈草太費油，我挑掉一根就好了", "你是嫌燈光太暗，我再多放一根燈草就好了", "你是怕兩盞燈引起火災，我吹熄一盞就好了", "「莖」是量詞（根）；「恐費了油」是怕浪費燈油。"], ["說罷，忙走去挑掉一莖；眾人看嚴監生時，點一點頭，把手垂下，登時就沒了氣。", "她挑掉一根燈草後，他點頭垂手，立刻斷了氣", "她挑掉一根燈草後，他生氣地搖手，昏了過去", "她挑掉一根燈草後，眾人點頭稱讚，他安心睡著", "「登時」是立刻。"]]];
+const Q = [{"id": 1, "stem": "由親人間的對話與嚴監生的舉止動作，可推知誰最了解嚴監生的心意？", "ans": 3, "ev": ["s10", "s11", "s12"], "opts": ["大姪子", "二姪子", "奶媽", "趙氏"], "traps": ["與原文相反", "偷換概念", "過度推論", null], "why": "趙氏挑掉一莖燈草，嚴監生隨即點頭、垂手、斷氣，可見只有她猜中。"}, {"id": 2, "stem": "本文透過嚴監生臨終一事，旨在表達什麼？", "ans": 1, "ev": ["s3", "s11", "s12"], "opts": ["子欲養而親不待的悲哀", "守財奴的鮮活形象", "子孫爭產的無奈景況", "養兒防老的先見之明"], "traps": ["無中生有", null, "過度推論", "無中生有"], "why": "臨死還為多點一根燈草費油而不肯嚥氣，刻畫出典型的守財奴。"}, {"id": 3, "stem": "下列對於本文特色的闡釋，何者說明<b><u>錯誤</u></b>？", "ans": 3, "ev": ["s3", "s7", "s11"], "opts": ["情節荒謬，詼諧有趣", "筆法細膩，入木三分", "人物生動，活靈活現", "用典繁深，才學深厚"], "traps": ["敘述正確（本題問錯誤）", "敘述正確（本題問錯誤）", "敘述正確（本題問錯誤）", null], "why": "本文用淺白口語描寫動作與對話，沒有引用典故。"}];
+/* ===== 資料區結束 ===== */
+const COLORS = ["#ffeea3","#c9f0d9","#cfe8fb","#f8d5e2","#e6dbf8","#ffdcbf"];
+const color = i => COLORS[i % COLORS.length];
+
+const S = {}; let n = 0;
+const $ = id => document.getElementById(id);
+const L = i => "ABCD"[i];
+let activeQ, picks, evidence, checked, classicDone, sent;
+function init(){activeQ=Q[0].id;picks={};evidence=Object.fromEntries(Q.map(q=>[q.id,new Set]));checked={};classicDone={};sent=false}
+
+$("text").innerHTML = P.map(par=>"<p>"+par.map(d=>{
+  const sid="s"+(++n);
+  /* 選項順序固定打散 */
+  const order=[[0,1,2],[1,0,2],[2,1,0]][n%3];
+  S[sid]={text:d[0],opts:order.map(i=>d[i+1]),ans:order.indexOf(0),why:d[4]};
+  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">文意</button>`;
+}).join("")+"（吳敬梓《儒林外史》第五、六回）</p>").join("");
+
+const qOf = sid => Q.filter(q=>checked[q.id]&&q.ev.includes(sid));
+const first = sid => +sid.slice(1);
+
+function renderText(){
+  document.querySelectorAll(".s").forEach(el=>{
+    const sid=el.dataset.sid, hit=qOf(sid);
+    if(hit.length)el.style.setProperty("--c",color(Q.indexOf(hit[0])));
+    el.className="s"+(hit.length?" ev":"")+(evidence[activeQ].has(sid)?" mine":"");
+    el.setAttribute("aria-pressed",evidence[activeQ].has(sid));
+    el.title=hit.length?"第"+hit.map(q=>q.id).join("、")+"題的證據句":"";
+  });
+  document.querySelectorAll(".g").forEach(b=>{
+    const r=classicDone[b.dataset.g];
+    b.className="g"+(r===true?" ok":r===false?" no":"");
+    b.textContent=r===true?"文意✓":r===false?"文意✗":"文意";
+  });
+}
+function renderQ(){
+  $("questions").innerHTML=Q.map(q=>{
+    const c=checked[q.id];
+    let h=`<article class="box card${activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:${color(Q.indexOf(q))}">${q.id}</span>${q.stem}</h2>`;
+    h+=q.opts.map((o,i)=>{
+      let cls="opt";
+      if(c){if(i===q.ans)cls+=" right";else if(i===c.pick)cls+=" wrong"}else if(picks[q.id]===i)cls+=" sel";
+      return `<button type="button" class="${cls}" data-opt="${i}" ${c?"disabled":""}>(${L(i)}) ${o}${c&&q.traps[i]?`<span class="trap">${q.traps[i]}</span>`:""}</button>`;
+    }).join("");
+    h+=`<div class="status">已標記證據句：${evidence[q.id].size} 句${activeQ===q.id?"（目前作答中）":""}</div>`;
+    h+=c?`<div class="result"><b>${c.pick===q.ans?"答對了！":"再想想。"}正確答案：(${L(q.ans)})</b><br>${q.why}<br>證據命中：${c.hits} / ${q.ev.length} 句${c.extra?`，另多選 ${c.extra} 句`:""}</div>`
+       :`<button type="button" class="main" data-check="${q.id}">核對答案與證據</button>`;
+    return h+"</article>";
+  }).join("");
+}
+function stats(){
+  const done=Q.filter(q=>checked[q.id]);
+  const right=done.filter(q=>checked[q.id].pick===q.ans).length;
+  const g=Object.entries(classicDone), gr=g.filter(x=>x[1]).length;
+  return {
+    mc:`答對 ${right} / ${Q.length}（已核對 ${done.length} 題）`,
+    guess:`答對 ${gr} / ${g.length}（全部 ${n} 句）`,
+    ev:Q.map(q=>{const c=checked[q.id];return `${q.id}：${c?c.hits+"/"+q.ev.length+"句"+(c.extra?"（多選"+c.extra+"）":""):"未核對"}`}).join("；"),
+    wrong:Q.map(q=>{const c=checked[q.id];if(!c)return `${q.id}題 未核對`;return c.pick===q.ans?null:`${q.id}題 選${L(c.pick)}（${q.traps[c.pick]}）`}).filter(Boolean).join("；")||"無",
+    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).join("\n")||"無"
+  };
+}
+function report(){
+  const s=stats();
+  return `【${TITLE}】\n學生：${$("who").value.trim()||"未填"}\n選擇題：${s.mc}\n文意理解：${s.guess}\n證據定位：${s.ev}\n錯題與陷阱：${s.wrong}\n文意答錯的句子：\n${s.wg}`;
+}
+function renderSummary(){
+  const s=stats();
+  $("summary").innerHTML=`選擇題：${s.mc}<br>文意理解答對數：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
+  if(!$("report").hidden)$("report").value=report();
+  $("barText").textContent=`第${activeQ}題｜已選 ${evidence[activeQ].size} 句`;
+}
+function render(){renderText();renderQ();renderSummary()}
+function changed(){sent=false;$("send").disabled=false;$("sendStatus").textContent=""}
+
+let tt;
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",2500)}
+const go = el => el.scrollIntoView({behavior:"smooth",block:"center"});
+
+function clickSentence(sid){
+  const hit=qOf(sid);
+  if(hit.length){toast("此句是第"+hit.map(q=>q.id).join("、")+"題的證據句")}
+  if(checked[activeQ]&&hit.length){
+    activeQ=hit[0].id;render();
+    $("card"+activeQ).scrollIntoView({behavior:"smooth",block:"nearest"});return;
+  }
+  const set=evidence[activeQ];
+  set.has(sid)?set.delete(sid):set.add(sid);
+  render();
+}
+let lastGuess;
+function openGuess(sid){
+  lastGuess=sid;
+  const d=S[sid], r=classicDone[sid];
+  $("modalBox").innerHTML=`<h2>這句話是什麼意思？</h2><p>${d.text}</p>`+
+    d.opts.map((o,i)=>`<button type="button" class="opt${r!==undefined&&i===d.ans?" right":""}" data-a="${i}" ${r!==undefined?"disabled":""}>${o}</button>`).join("")+
+    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次答錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"")+
+    `<p><button type="button" class="sub" data-close>關閉</button></p>`;
+  $("modal").classList.add("show");
+  $("modalBox").querySelector("button:not(:disabled)").focus();
+}
+function closeModal(){$("modal").classList.remove("show");document.querySelector(`[data-g="${lastGuess}"]`)?.focus({preventScroll:true})}
+
+$("text").addEventListener("click",e=>{
+  const g=e.target.closest("[data-g]");
+  if(g){e.stopPropagation();openGuess(g.dataset.g);return}
+  const s=e.target.closest("[data-sid]");
+  if(s)clickSentence(s.dataset.sid);
+});
+$("text").addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ")&&e.target.dataset.sid){e.preventDefault();clickSentence(e.target.dataset.sid)}
+});
+$("modal").addEventListener("click",e=>{
+  if(e.target===$("modal")||e.target.closest("[data-close]"))return closeModal();
+  const a=e.target.closest("[data-a]");
+  if(a&&classicDone[lastGuess]===undefined){
+    classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
+    changed();render();openGuess(lastGuess);
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+$("questions").addEventListener("click",e=>{
+  const card=e.target.closest("[data-q]");if(!card)return;
+  activeQ=+card.dataset.q;
+  const q=Q.find(x=>x.id===activeQ), o=e.target.closest("[data-opt]");
+  let jump=null;
+  if(o&&!checked[q.id]){picks[q.id]=+o.dataset.opt;changed()}
+  if(e.target.closest("[data-check]")){
+    if(picks[q.id]===undefined)toast("請先選一個答案");
+    else{
+      const mine=[...evidence[q.id]], hits=mine.filter(s=>q.ev.includes(s)).length;
+      checked[q.id]={pick:picks[q.id],hits,extra:mine.length-hits};
+      jump=q.ev[0];changed();
+    }
+  }
+  render();
+  if(jump)go(document.querySelector(`[data-sid="${jump}"]`));
+});
+$("bar").addEventListener("click",e=>{
+  const g=e.target.dataset.go;if(!g)return;
+  (g==="card"?$("card"+activeQ):$("passage")).scrollIntoView({behavior:"smooth",block:"start"});
+});
+
+function formTarget(){
+  try{
+    const u=new URL(PREFILL_LINK), map={};
+    u.searchParams.forEach((v,k)=>{if(k.startsWith("entry."))map[v.trim().replace("記錄","紀錄")]=k});
+    if(u.hostname!=="docs.google.com"||!u.pathname.endsWith("/viewform"))return null;
+    if(!["姓名","選擇題","猜義","證據","錯題","完整紀錄"].every(k=>map[k]))return null;
+    return {url:u.origin+u.pathname.replace(/viewform$/,"formResponse"),map};
+  }catch(e){return null}
+}
+async function copyReport(){
+  const t=$("report");t.hidden=false;t.value=report();
+  try{await navigator.clipboard.writeText(t.value);return true}
+  catch(e){t.select();try{return document.execCommand("copy")}catch(x){return false}}
+}
+$("copy").onclick=async()=>toast(await copyReport()?"已複製，可貼給老師":"無法自動複製，請長按下方文字複製");
+$("send").onclick=async()=>{
+  if(sent)return;
+  const who=$("who").value.trim(), st=$("sendStatus");
+  if(!who){$("who").focus();return toast("請先填班級座號姓名")}
+  if(Object.keys(checked).length<Q.length&&!confirm("還有題目沒有核對，確定要傳送嗎？"))return;
+  $("report").hidden=false;$("report").value=report();
+  const f=formTarget();
+  if(!f){st.textContent="⚠️ 尚未連接 Google 表單，紀錄沒有送出。請按「複製紀錄」傳給老師。";return}
+  const s=stats(), body=new URLSearchParams();
+  [["姓名",who],["選擇題",s.mc],["猜義",s.guess],["證據",s.ev],["錯題",s.wrong],["完整紀錄",report()]].forEach(([k,v])=>body.append(f.map[k],v));
+  $("send").disabled=true;st.textContent="傳送中…";
+  try{
+    await fetch(f.url,{method:"POST",mode:"no-cors",body});
+    sent=true;st.textContent="✅ 已送出紀錄。";
+  }catch(e){
+    $("send").disabled=false;st.textContent="❌ 傳送失敗，請檢查網路後再按一次，或按「複製紀錄」傳給老師。";
+  }
+};
+$("who").oninput=()=>{changed();renderSummary()};
+$("reset").onclick=()=>{
+  if(!confirm("確定清除全部作答，重新開始？"))return;
+  init();$("who").value="";$("report").hidden=true;changed();render();scrollTo(0,0);
+};
+$("title").textContent=document.title=TITLE;
+$("intro").textContent=INTRO;
+$("legend").innerHTML=Q.map((q,i)=>`<span><i style="background:${color(i)}"></i>第${q.id}題證據</span>`).join("")+'<span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span>';
+init();render();
+</script>
+<script>
+/* 開放日期（臺灣時間 0 時起）；網址加 ?preview 可供老師預覽 */
+if(Date.now()<Date.parse("2026-12-31T00:00:00+08:00")&&!new URLSearchParams(location.search).has("preview")){
+document.title="尚未開放";
+document.body.innerHTML='<main style="display:block;text-align:center;padding-top:80px"><h1>這篇練習 12/31 開放</h1><p><a href="./">回練習目錄</a></p></main>';
+}
+</script>
+<script>
+/* 老師預覽（網址加 ?preview）時，名稱後面標示【測試版】 */
+if(new URLSearchParams(location.search).has("preview")){
+  document.title+="【測試版】";
+  document.querySelector("h1").append("【測試版】");
+}
+</script>
+</body>
+</html>
