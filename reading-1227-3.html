@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=17a5a7a8-aee8-46eb-b799-b66aa098d99f
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>學測國文閱讀定位與文言猜義練習器</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#262626;--line:#e6e0d4;--mute:#6f6a60;--q16:#ffeea3;--q17:#c9f0d9;--q18:#cfe8fb;--pick:#dbe6ff;--pickline:#4a6fd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;padding-bottom:64px}
+header,main,footer{max-width:1180px;margin:0 auto;padding:14px 16px}
+h1{font-size:1.25rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 8px}
+.guide{color:var(--mute);margin:0;font-size:.92rem}
+main{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#passage{position:sticky;top:8px;max-height:calc(100vh - 80px);overflow:auto}
+#passage p{text-indent:2em;margin:0 0 14px;font-size:1.08rem;line-height:2.15}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;margin-bottom:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.s{cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s:hover{background:#f1ede3}
+.s.ev16{background:var(--q16)}.s.ev17{background:var(--q17)}.s.ev18{background:var(--q18)}
+.s.ev16,.s.ev17,.s.ev18{text-decoration:underline;text-underline-offset:5px}
+.s.mine{outline:2px dashed var(--pickline);outline-offset:-1px}
+.s.mine:not(.ev16):not(.ev17):not(.ev18){background:var(--pick)}
+.g{font:inherit;font-size:.7rem;line-height:1.4;text-indent:0;border:1px solid var(--line);background:#fbf9f3;color:var(--mute);border-radius:99px;padding:0 6px;margin:0 3px;cursor:pointer;vertical-align:2px}
+.g.ok{background:#e3f4e8;border-color:#6bb286;color:#1f6b3d}.g.no{background:#fbe9e6;border-color:#d98b7e;color:#963523}
+.card{margin-bottom:14px;border-width:2px;cursor:pointer;scroll-margin:12px}
+.card.active{border-color:var(--pickline);box-shadow:0 0 0 3px #4a6fd026}
+.tag{display:inline-block;border-radius:6px;padding:0 8px;font-weight:700;margin-right:6px}
+.opt{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;color:var(--ink)}
+.opt.sel{border-color:var(--pickline);background:var(--pick)}
+.opt.right{border-color:#3f9461;background:#e3f4e8}.opt.wrong{border-color:#c0503d;background:#fbe9e6}
+.opt:disabled{cursor:default}
+.trap{display:inline-block;font-size:.75rem;background:#f3e3c6;border-radius:4px;padding:0 6px;margin-left:4px}
+.main{font:inherit;background:#33415c;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.sub{font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.main:disabled{opacity:.5;cursor:default}
+.status{font-size:.88rem;color:var(--mute);margin:8px 0}
+.result{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;font-size:.93rem}
+input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+textarea{width:100%;height:220px;margin-top:10px}
+#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#modal.show{display:flex}
+#modal .box{width:100%;max-width:460px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:#262626;color:#fff;border-radius:8px;padding:8px 14px;font-size:.88rem;display:none;z-index:10;width:max-content;max-width:92vw}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1px solid var(--line);padding:8px 12px;display:none;gap:8px;align-items:center;justify-content:space-between;font-size:.88rem;z-index:9}
+@media(max-width:800px){main{grid-template-columns:1fr}#passage{position:static;max-height:none}#bar{display:flex}}
+</style>
+</head>
+<body>
+<header>
+<h1>115年學測 國語文綜合能力測驗｜16-18題組</h1>
+<p>16-18為題組。閱讀下文，回答16-18題。</p>
+<p class="guide">① 點選題目卡片 → ② 點選左邊原文當證據句 → ③ 按核對答案與證據；句尾「猜」可練文言句意</p>
+</header>
+<main>
+<section class="box" id="passage">
+<div class="legend"><span><i style="background:var(--q16)"></i>第16題證據</span><span><i style="background:var(--q17)"></i>第17題證據</span><span><i style="background:var(--q18)"></i>第18題證據</span><span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span></div>
+<div id="text"></div>
+</section>
+<section id="questions"></section>
+</main>
+<footer>
+<div class="box">
+<h2>錯因摘要（傳給老師）</h2>
+<div id="summary"></div>
+<p><label>班級座號姓名：<input id="who" autocomplete="off" placeholder="例：二甲 05 王小明"></label></p>
+<button class="main" id="send">完成並傳送</button>
+<button class="sub" id="copy">複製紀錄</button>
+<button class="sub" id="reset">重新作答</button>
+<div class="status" id="sendStatus" role="status"></div>
+<textarea id="report" readonly hidden></textarea>
+</div>
+</footer>
+<div id="bar"><span id="barText"></span><span><button class="sub" data-go="passage">看原文</button> <button class="sub" data-go="card">看題目</button></span></div>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<script>
+/* ★ 老師設定：把 Google 表單的「預先填入連結」貼在下面引號中 */
+const PREFILL_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSfSzdtTS5gVASU2q7vP88h8pUFmwL5J_PmUx4A0noBTuWqAAA/viewform?usp=pp_url&entry.832964906=%E5%A7%93%E5%90%8D&entry.2004584128=%E9%81%B8%E6%93%87%E9%A1%8C&entry.699654410=%E7%8C%9C%E7%BE%A9&entry.1913046047=%E8%AD%89%E6%93%9A&entry.633287001=%E9%8C%AF%E9%A1%8C&entry.678759541=%E5%AE%8C%E6%95%B4%E8%A8%98%E9%8C%84";
+
+/* 每一句：[原句, 正確意思, 干擾1, 干擾2, 解析] */
+const P = [[
+["「肥皂」一詞古已有之。","「肥皂」這個詞古代就有了","古人很早就會自己做肥皂","「肥皂」是古代某個人的名字","「古已有之」是古代已經有了；這裡講的是詞語。"],
+["宋代筆記《雞肋編》中提到：「浙中少皂莢，澡面、浣衣皆用肥珠子。","浙中皂莢很少，洗臉、洗衣都用肥珠子","浙中年輕人用皂莢洗澡、洗衣","浙中皂莢很小，所以改用珠寶裝飾衣服","「少」是數量少，「浣」是洗。"],
+["……子圓黑肥大，肉亦厚，膏潤於皂莢，故一名肥皂。」","果實又圓又黑又大、肉厚，比皂莢滋潤，所以又叫肥皂","果實的油脂要加進皂莢裡，才能做成肥皂","孩子長得圓胖，所以小名叫肥皂","「子」是果實；「膏潤於皂莢」的「於」是「比」。"],
+["「皂莢」，據明代李時珍《本草綱目》所述，莢之樹皂，故名。","這種樹的莢果是黑色的，所以叫皂莢","這種樹的莢果可以做肥皂，所以叫皂莢","這種樹是黑衣人種的，所以叫皂莢","「皂」在這裡是黑色的意思。"],
+["枝間多刺，夏開細黃花。","樹枝上有很多刺，夏天開小黃花","樹枝很細，夏天花朵多到發黃","樹枝間常被刺傷，夏天要摘掉黃花","「細」指花很小。"],
+["結莢有三種：一種小如豬牙，全無滋潤；一種長而肥厚，多脂而黏；一種長而瘦薄，枯燥不黏。","莢果有三種：小而不潤、長厚多脂、長薄乾燥","一棵樹一年會結三次莢果","莢果分給豬吃、拿來榨油、當柴燒三種用途","「脂」是油脂，「枯燥」是乾而不潤。"],
+["以多脂者為佳。","油脂多的比較好","油脂多的比較貴","把油脂加多一點會比較好","「以……為佳」就是認為……比較好。"],
+["《本草綱目》另收錄「肥皂莢」，此樹生高山中，五、六月開白花。","書中另外記載肥皂莢，樹長在高山，五、六月開白花","書中說肥皂莢就是皂莢的別名","肥皂莢要種五、六年才會開花","「另收錄」表示它和皂莢分開記載。"],
+["結莢長三、四寸，而肥厚多肉，內有黑子數顆，大如指頭，不正圓，其色如漆而甚堅。","莢果肥厚，裡面有幾顆黑又硬、不很圓的種子","莢果像手指一樣細，外面要塗黑漆","莢果裡有黑色的蟲，大小像指頭","「子」是種子；「如漆」形容又黑又亮。"]
+],[
+["皂莢、肥皂莢的果實皆富含皂素，將果實搗碎加水揉搓，出現白色泡沫，即可供洗濯之用。","兩種果實搗碎加水搓出泡沫，就能拿來洗","兩種果實一定要煮熟才能洗東西","只有肥皂莢的果實可以搓出泡沫","「皆」是都；「濯」是洗。"],
+["肥皂莢還可製成類似今日香皂的「肥皂團」。","肥皂莢能做成像現在香皂的肥皂團","肥皂團是用現代香皂揉成的","皂莢和香皂混合後叫肥皂團","「類似」是相像，不是完全相同。"],
+["在南宋周密《武林舊事》中，臨安已有專門販售肥皂團的商鋪。","書中記載南宋臨安已經有專賣肥皂團的店","周密在臨安開店賣肥皂團","武林高手才買得到肥皂團","「武林」是杭州（臨安）的別稱。"],
+["《本草綱目》記載了肥皂團的製作方法與功用：「十月採莢，煮熟，搗爛和白麵及諸香作丸。","十月採莢煮熟搗爛，加麵粉和香料做成丸狀","十月採莢，配白麵條和香菜一起吃","採莢十個月後煮熟，做成藥丸吞服","「和」是混合，「諸香」是各種香料。"],
+["澡身面，去垢而膩潤，勝於皂莢也。」","洗身體和臉，能去污又滋潤，比皂莢好","洗完身上會油膩，不如皂莢","要先用皂莢洗，才能洗掉它的油垢","「膩潤」是細緻滋潤；「勝於」是勝過。"]
+],[
+["香皂的身影也在明清文學作品中出現。","明清文學作品裡也看得到香皂","香皂是明清作家發明的","明清時的香皂上刻有人影","「身影」指出現的蹤跡。"],
+["《金瓶梅》第27回，寫西門慶等著丫頭取「茉莉花肥皂」洗臉，潘金蓮則調侃他「臉洗得比人家屁股還白」。","潘金蓮開玩笑，笑他把臉洗得過分白淨","潘金蓮生氣他都沒有洗乾淨","潘金蓮稱讚茉莉花很白","「調侃」是開玩笑取笑。"],
+["清初李漁《閒情偶寄》稱香皂「以江南六合縣出者為第一，但價值稍昂，又恐遠不能致，多則浴體，少則止以浴面。」","六合縣的最好但較貴、不易取得；量多洗身，量少只洗臉","六合縣的最便宜，每個人都能天天洗澡","香皂要洗六次，先洗身體再洗臉","「昂」是貴，「致」是取得，「止」是只。"],
+["《紅樓夢》第58回中，襲人讓婆子給伶人芳官送去花露油、香皂洗頭。","襲人請婆子送花露油和香皂給芳官洗頭","芳官送香皂給襲人和婆子","襲人偷襲婆子，搶走香皂","「伶人」是戲曲演員；「襲人」是人名。"],
+["可知香皂在富貴家庭中已普遍使用，不過，尋常百姓家並不多見。","有錢人家常用香皂，一般人家很少見","家家戶戶都在用香皂","一般百姓不喜歡香皂的味道","「尋常」是一般、普通。"]
+],[
+["現代肥皂係由油脂與鹼性物質經「皂化反應」製成。","現代肥皂是油脂加鹼經皂化反應做成的","現代肥皂是把皂莢搗碎做成的","現代肥皂只用鹼性物質就能做","「係」是「是」。"],
+["工業皂以高溫皂化，製程快、成本低，清潔力強，能滿足消費需求。","工業皂做得快又便宜，洗淨力強","工業皂很費時，所以價格高","工業皂不用加熱就能完成","「製程」是製作過程。"],
+["但添加的人工香料、防腐劑，可能刺激皮膚，且製程常伴隨環境汙染，不利永續發展。","添加物可能刺激皮膚，製造過程也常污染環境","添加物能保護皮膚，也能保護環境","所有人用了工業皂皮膚都會受傷","「可能」表示不一定發生。"],
+["隨著環保意識抬頭與自然生活風潮興起，以植物油與草本萃取物低溫皂化製成的手工皂重獲青睞。","大家重視環保和自然後，手工皂又受歡迎了","手工皂是最近才第一次發明的","手工皂因為是青色的而受歡迎","「青睞」是喜愛、重視。"],
+["它保留了天然甘油，保溼力高，且與古代肥皂團相同，皆可生物分解。","手工皂較保溼，和肥皂團一樣能被生物分解","手工皂和肥皂團的製作方法完全一樣","手工皂可以長期保存不會分解","「相同」的是可生物分解這一點。"]
+]];
+
+const Q = [
+{id:16,stem:"依據上文，關於皂莢與肥皂莢，敘述最適當的是：",ans:3,ev:["s4","s9"],
+ opts:["無論皂莢或肥皂莢，其洗淨力強弱均取決於莢果短長","皂莢與肥皂莢皆須將莢果煮熟後搗碎，方能用於洗滌","不同品種的皂莢，去垢力有別，但滋潤程度皆優於肥皂莢","皂莢名「皂」，與顏色有關；肥皂莢名「肥」，與莢果有關"],
+ traps:["無中生有","範圍放大","與原文相反",null],
+ why:"「皂」指黑色（莢之樹皂）；肥皂莢的莢果肥厚多肉。"},
+{id:17,stem:"關於「香皂」在上文所引明清文學作品中的文化意涵，闡釋最適當的是：",ans:1,ev:["s17","s19"],
+ opts:["具洗滌功能，藉以傳達對人心淨化的期許","因價格不菲，可區別身分階層與生活品味","融入地域元素，呈現製造地植物分布的特色","展現工藝水準，配合不同功能需求而客製化"],
+ traps:["無中生有",null,"過度推論","偷換概念"],
+ why:"價格稍貴、富貴人家普遍用而百姓少見，可見能區別階層。"},
+{id:18,stem:"依據上文，關於現代手工皂與工業皂，敘述最適當的是：",ans:3,ev:["s21","s22","s24"],
+ opts:["二者製作原理與肥皂團並無不同，差別在於潔淨成分的來源","二者在「皂化反應」製程中，因分別合成皂素或香料而有差別","前者添加植物油，環境成本低；後者添加防腐劑，洗後抗菌力高","前者成分較天然，洗後肌膚不乾澀；後者保存期限長，銷售價格低"],
+ traps:["與原文相反","偷換概念","無中生有",null],
+ why:"手工皂保溼、工業皂成本低；「保存期限長」是由添加防腐劑推得。"}
+];
+
+const S = {}; let n = 0;
+const $ = id => document.getElementById(id);
+const L = i => "ABCD"[i];
+let activeQ, picks, evidence, checked, classicDone, sent;
+function init(){activeQ=16;picks={};evidence={16:new Set,17:new Set,18:new Set};checked={};classicDone={};sent=false}
+
+$("text").innerHTML = P.map(par=>"<p>"+par.map(d=>{
+  const sid="s"+(++n);
+  /* 選項順序固定打散 */
+  const order=[[0,1,2],[1,0,2],[2,1,0]][n%3];
+  S[sid]={text:d[0],opts:order.map(i=>d[i+1]),ans:order.indexOf(0),why:d[4]};
+  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">猜</button>`;
+}).join("")+"</p>").join("");
+
+const qOf = sid => Q.filter(q=>checked[q.id]&&q.ev.includes(sid));
+const first = sid => +sid.slice(1);
+
+function renderText(){
+  document.querySelectorAll(".s").forEach(el=>{
+    const sid=el.dataset.sid, hit=qOf(sid);
+    el.className="s"+hit.map(q=>" ev"+q.id).join("")+(evidence[activeQ].has(sid)?" mine":"");
+    el.setAttribute("aria-pressed",evidence[activeQ].has(sid));
+    el.title=hit.length?"第"+hit.map(q=>q.id).join("、")+"題的證據句":"";
+  });
+  document.querySelectorAll(".g").forEach(b=>{
+    const r=classicDone[b.dataset.g];
+    b.className="g"+(r===true?" ok":r===false?" no":"");
+    b.textContent=r===true?"猜✓":r===false?"猜✗":"猜";
+  });
+}
+function renderQ(){
+  $("questions").innerHTML=Q.map(q=>{
+    const c=checked[q.id];
+    let h=`<article class="box card${activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:var(--q${q.id})">${q.id}</span>${q.stem}</h2>`;
+    h+=q.opts.map((o,i)=>{
+      let cls="opt";
+      if(c){if(i===q.ans)cls+=" right";else if(i===c.pick)cls+=" wrong"}else if(picks[q.id]===i)cls+=" sel";
+      return `<button type="button" class="${cls}" data-opt="${i}" ${c?"disabled":""}>(${L(i)}) ${o}${c&&q.traps[i]?`<span class="trap">${q.traps[i]}</span>`:""}</button>`;
+    }).join("");
+    h+=`<div class="status">已標記證據句：${evidence[q.id].size} 句${activeQ===q.id?"（目前作答中）":""}</div>`;
+    h+=c?`<div class="result"><b>${c.pick===q.ans?"答對了！":"再想想。"}正確答案：(${L(q.ans)})</b><br>${q.why}<br>證據命中：${c.hits} / ${q.ev.length} 句${c.extra?`，另多選 ${c.extra} 句`:""}</div>`
+       :`<button type="button" class="main" data-check="${q.id}">核對答案與證據</button>`;
+    return h+"</article>";
+  }).join("");
+}
+function stats(){
+  const done=Q.filter(q=>checked[q.id]);
+  const right=done.filter(q=>checked[q.id].pick===q.ans).length;
+  const g=Object.entries(classicDone), gr=g.filter(x=>x[1]).length;
+  return {
+    mc:`答對 ${right} / ${Q.length}（已核對 ${done.length} 題）`,
+    guess:`答對 ${gr} / ${g.length}（全部 ${n} 句）`,
+    ev:Q.map(q=>{const c=checked[q.id];return `${q.id}：${c?c.hits+"/"+q.ev.length+"句"+(c.extra?"（多選"+c.extra+"）":""):"未核對"}`}).join("；"),
+    wrong:Q.map(q=>{const c=checked[q.id];if(!c)return `${q.id}題 未核對`;return c.pick===q.ans?null:`${q.id}題 選${L(c.pick)}（${q.traps[c.pick]}）`}).filter(Boolean).join("；")||"無",
+    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).join("\n")||"無"
+  };
+}
+function report(){
+  const s=stats();
+  return `【115學測國文16-18】\n學生：${$("who").value.trim()||"未填"}\n選擇題：${s.mc}\n文言猜義：${s.guess}\n證據定位：${s.ev}\n錯題與陷阱：${s.wrong}\n猜錯的句子：\n${s.wg}`;
+}
+function renderSummary(){
+  const s=stats();
+  $("summary").innerHTML=`選擇題：${s.mc}<br>文言猜義答對數：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
+  if(!$("report").hidden)$("report").value=report();
+  $("barText").textContent=`第${activeQ}題｜已選 ${evidence[activeQ].size} 句`;
+}
+function render(){renderText();renderQ();renderSummary()}
+function changed(){sent=false;$("send").disabled=false;$("sendStatus").textContent=""}
+
+let tt;
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",2500)}
+const go = el => el.scrollIntoView({behavior:"smooth",block:"center"});
+
+function clickSentence(sid){
+  const hit=qOf(sid);
+  if(hit.length){toast("此句是第"+hit.map(q=>q.id).join("、")+"題的證據句")}
+  if(checked[activeQ]&&hit.length){
+    activeQ=hit[0].id;render();
+    $("card"+activeQ).scrollIntoView({behavior:"smooth",block:"nearest"});return;
+  }
+  const set=evidence[activeQ];
+  set.has(sid)?set.delete(sid):set.add(sid);
+  render();
+}
+let lastGuess;
+function openGuess(sid){
+  lastGuess=sid;
+  const d=S[sid], r=classicDone[sid];
+  $("modalBox").innerHTML=`<h2>這句話是什麼意思？</h2><p>${d.text}</p>`+
+    d.opts.map((o,i)=>`<button type="button" class="opt${r!==undefined&&i===d.ans?" right":""}" data-a="${i}" ${r!==undefined?"disabled":""}>${o}</button>`).join("")+
+    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次猜錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"")+
+    `<p><button type="button" class="sub" data-close>關閉</button></p>`;
+  $("modal").classList.add("show");
+  $("modalBox").querySelector("button:not(:disabled)").focus();
+}
+function closeModal(){$("modal").classList.remove("show");document.querySelector(`[data-g="${lastGuess}"]`)?.focus({preventScroll:true})}
+
+$("text").addEventListener("click",e=>{
+  const g=e.target.closest("[data-g]");
+  if(g){e.stopPropagation();openGuess(g.dataset.g);return}
+  const s=e.target.closest("[data-sid]");
+  if(s)clickSentence(s.dataset.sid);
+});
+$("text").addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ")&&e.target.dataset.sid){e.preventDefault();clickSentence(e.target.dataset.sid)}
+});
+$("modal").addEventListener("click",e=>{
+  if(e.target===$("modal")||e.target.closest("[data-close]"))return closeModal();
+  const a=e.target.closest("[data-a]");
+  if(a&&classicDone[lastGuess]===undefined){
+    classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
+    changed();render();openGuess(lastGuess);
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+$("questions").addEventListener("click",e=>{
+  const card=e.target.closest("[data-q]");if(!card)return;
+  activeQ=+card.dataset.q;
+  const q=Q.find(x=>x.id===activeQ), o=e.target.closest("[data-opt]");
+  let jump=null;
+  if(o&&!checked[q.id]){picks[q.id]=+o.dataset.opt;changed()}
+  if(e.target.closest("[data-check]")){
+    if(picks[q.id]===undefined)toast("請先選一個答案");
+    else{
+      const mine=[...evidence[q.id]], hits=mine.filter(s=>q.ev.includes(s)).length;
+      checked[q.id]={pick:picks[q.id],hits,extra:mine.length-hits};
+      jump=q.ev[0];changed();
+    }
+  }
+  render();
+  if(jump)go(document.querySelector(`[data-sid="${jump}"]`));
+});
+$("bar").addEventListener("click",e=>{
+  const g=e.target.dataset.go;if(!g)return;
+  (g==="card"?$("card"+activeQ):$("passage")).scrollIntoView({behavior:"smooth",block:"start"});
+});
+
+function formTarget(){
+  try{
+    const u=new URL(PREFILL_LINK), map={};
+    u.searchParams.forEach((v,k)=>{if(k.startsWith("entry."))map[v.trim().replace("記錄","紀錄")]=k});
+    if(u.hostname!=="docs.google.com"||!u.pathname.endsWith("/viewform"))return null;
+    if(!["姓名","選擇題","猜義","證據","錯題","完整紀錄"].every(k=>map[k]))return null;
+    return {url:u.origin+u.pathname.replace(/viewform$/,"formResponse"),map};
+  }catch(e){return null}
+}
+async function copyReport(){
+  const t=$("report");t.hidden=false;t.value=report();
+  try{await navigator.clipboard.writeText(t.value);return true}
+  catch(e){t.select();try{return document.execCommand("copy")}catch(x){return false}}
+}
+$("copy").onclick=async()=>toast(await copyReport()?"已複製，可貼給老師":"無法自動複製，請長按下方文字複製");
+$("send").onclick=async()=>{
+  if(sent)return;
+  const who=$("who").value.trim(), st=$("sendStatus");
+  if(!who){$("who").focus();return toast("請先填班級座號姓名")}
+  if(Object.keys(checked).length<Q.length&&!confirm("還有題目沒有核對，確定要傳送嗎？"))return;
+  $("report").hidden=false;$("report").value=report();
+  const f=formTarget();
+  if(!f){st.textContent="⚠️ 尚未連接 Google 表單，紀錄沒有送出。請按「複製紀錄」傳給老師。";return}
+  const s=stats(), body=new URLSearchParams();
+  [["姓名",who],["選擇題",s.mc],["猜義",s.guess],["證據",s.ev],["錯題",s.wrong],["完整紀錄",report()]].forEach(([k,v])=>body.append(f.map[k],v));
+  $("send").disabled=true;st.textContent="傳送中…";
+  try{
+    await fetch(f.url,{method:"POST",mode:"no-cors",body});
+    sent=true;st.textContent="✅ 已送出紀錄。";
+  }catch(e){
+    $("send").disabled=false;st.textContent="❌ 傳送失敗，請檢查網路後再按一次，或按「複製紀錄」傳給老師。";
+  }
+};
+$("who").oninput=()=>{changed();renderSummary()};
+$("reset").onclick=()=>{
+  if(!confirm("確定清除全部作答，重新開始？"))return;
+  init();$("who").value="";$("report").hidden=true;changed();render();scrollTo(0,0);
+};
+init();render();
+</script>
+</body>
+</html>

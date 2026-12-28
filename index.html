@@ -12,6 +12,7 @@ ul{list-style:none;padding:0}
 a{display:flex;gap:14px;background:#fff;border:1px solid #e6e0d4;border-radius:12px;padding:14px 16px;margin-bottom:10px;color:inherit;text-decoration:none}
 a:hover{border-color:#4a6fd0}
 span{color:#6f6a60;min-width:3.2em}
+.lock{display:flex;gap:14px;background:#f1ede3;border:1px dashed #cfc8b8;border-radius:12px;padding:14px 16px;margin-bottom:10px;color:#6f6a60}
 </style>
 </head>
 <body>
@@ -22,6 +23,11 @@ span{color:#6f6a60;min-width:3.2em}
 <script>
 /* [開放日期, 檔名, 題組名稱]：新增練習時在這裡加一行 */
 const LIST = [
+ [
+  "2026-12-27",
+  "reading-1227-3.html",
+  "皂莢與肥皂（115學測16-18題組）"
+ ],
  [
   "2026-12-28",
   "reading-1227.html",
@@ -39,10 +45,15 @@ const LIST = [
  ]
 ];
 const now = Date.now();
-document.getElementById("list").innerHTML = LIST
-  .filter(x => Date.parse(x[0]+"T00:00:00+08:00") <= now)
-  .reverse()
-  .map(x => `<li><a href="${x[1]}"><span>${+x[0].slice(5,7)}/${+x[0].slice(8)}</span>${x[2]}</a></li>`)
+/* 全部列出，新的在上；未到開放日的上鎖、不可點 */
+document.getElementById("list").innerHTML = [...LIST]
+  .sort((a, b) => b[0].localeCompare(a[0]))
+  .map(x => {
+    const md = `${+x[0].slice(5,7)}/${+x[0].slice(8)}`;
+    return Date.parse(x[0]+"T00:00:00+08:00") <= now
+      ? `<li><a href="${x[1]}"><span>${md}</span>${x[2]}</a></li>`
+      : `<li><div class="lock" aria-disabled="true"><span>${md}</span>🔒 ${x[2]}（${md} 開放）</div></li>`;
+  })
   .join("");
 </script>
 </main>
