@@ -466,5 +466,12 @@ $("intro").textContent=INTRO;
 $("legend").innerHTML=Q.map((q,i)=>`<span><i style="background:${color(i)}"></i>第${q.id}題證據</span>`).join("")+'<span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span>';
 init();render();
 </script>
+<script>
+/* 老師預覽（網址加 ?preview）時，名稱後面標示【測試版】 */
+if(new URLSearchParams(location.search).has("preview")){
+  document.title+="【測試版】";
+  document.querySelector("h1").append("【測試版】");
+}
+</script>
 </body>
 </html>

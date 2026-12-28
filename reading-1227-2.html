@@ -282,5 +282,12 @@ document.title="尚未開放";
 document.body.innerHTML='<main style="display:block;text-align:center;padding-top:80px"><h1>這篇練習 12/29 開放</h1><p><a href="./">回練習目錄</a></p></main>';
 }
 </script>
+<script>
+/* 老師預覽（網址加 ?preview）時，名稱後面標示【測試版】 */
+if(new URLSearchParams(location.search).has("preview")){
+  document.title+="【測試版】";
+  document.querySelector("h1").append("【測試版】");
+}
+</script>
 </body>
 </html>

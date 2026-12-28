@@ -307,5 +307,12 @@ $("reset").onclick=()=>{
 };
 init();render();
 </script>
+<script>
+/* 老師預覽（網址加 ?preview）時，名稱後面標示【測試版】 */
+if(new URLSearchParams(location.search).has("preview")){
+  document.title+="【測試版】";
+  document.querySelector("h1").append("【測試版】");
+}
+</script>
 </body>
 </html>
