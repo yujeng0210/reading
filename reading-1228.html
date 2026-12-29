@@ -24,6 +24,9 @@ main{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
 .s.mine:not(.ev){background:var(--pick)}
 .g{font:inherit;font-size:.7rem;line-height:1.4;text-indent:0;border:1px solid var(--line);background:#fbf9f3;color:var(--mute);border-radius:99px;padding:0 6px;margin:0 3px;cursor:pointer;vertical-align:2px}
 .g.ok{background:#e3f4e8;border-color:#6bb286;color:#1f6b3d}.g.no{background:#fbe9e6;border-color:#d98b7e;color:#963523}
+.g.req:not(.ok):not(.no){background:#b84f14;border-color:#b84f14;color:#fff;font-weight:700;font-size:.8rem;padding:1px 9px}
+.g.req{border-width:2px}
+.lock{background:#fff6e8;border-color:#e0a860;margin-bottom:14px}
 .card{margin-bottom:14px;border-width:2px;cursor:pointer;scroll-margin:12px}
 .card.active{border-color:var(--pickline);box-shadow:0 0 0 3px #4a6fd026}
 .tag{display:inline-block;border-radius:6px;padding:0 8px;font-weight:700;margin-right:6px}
@@ -51,7 +54,7 @@ textarea{width:100%;height:220px;margin-top:10px}
 <header>
 <h1 id="title"></h1>
 <p id="intro"></p>
-<p class="guide">① 點選題目卡片 → ② 點選左邊原文當證據句 → ③ 按核對答案與證據；句尾「猜」可練文言句意</p>
+<p class="guide">① 先完成文章裡橘色的「必答」→ 閱讀測驗才會開放 ② 點題目卡片，再點原文選證據句（要選滿指定句數）③ 選好答案後按核對。其他句子的「猜」可自由練習</p>
 </header>
 <main>
 <section class="box" id="passage">
@@ -281,6 +284,20 @@ const Q = [
 /* 段首標記與出處：不可點、不算句子 */
 const HEAD = ["【甲】","","【乙】"];
 const TAIL = ["","（《呂氏春秋・殷長者》）","（柳宗元〈蝜蝂傳〉）"];
+/* 按鈕名稱：文言文 "猜"、白話文 "文意" */
+const KIND = "猜";
+/* 必答處：句編號 → 重點詞 [詞, 正解, 干擾1, 干擾2, 解析]；空陣列＝只考句意（白話文用） */
+const REQ = {
+ "s1": [["亡", "滅亡", "逃亡", "死去", "「殷之所以亡」指殷朝滅亡的原因。"]],
+ "s2": [["期", "約定會面的時間", "期望、盼望", "辦事的期限", "「以日中為期」即約定中午見面。"]],
+ "s3": [["弗得", "沒有見到", "不可以", "不願意", "「弗」是不；「弗得」指沒能見到長者。"]],
+ "s5": [["有", "同「又」", "擁有", "有時候", "「有以其惡告王」的「有」通「又」。"], ["惡", "過錯", "厭惡", "兇狠", "「其惡」指他君主的過錯。"]],
+ "s6": [["若夫", "至於", "假如丈夫", "好像那位", "「若夫」用來轉到另一件事，意思是「至於」。"]],
+ "s8": [["輒", "總是", "偶爾", "立刻停止", "「輒」是總是、往往。"]],
+ "s9": [["雖", "即使", "雖然已經", "唯獨", "「雖困劇不止」是即使非常疲累也不停。"]],
+ "s11": [["卒", "最後", "士兵", "突然", "「卒」在這裡是最後、終於。"]],
+ "s13": [["苟", "如果", "隨便", "苟且偷生", "「苟能行」是如果還能爬行。"]]
+};
 /* ===== 資料區結束 ===== */
 const COLORS = ["#ffeea3","#c9f0d9","#cfe8fb","#f8d5e2","#e6dbf8","#ffdcbf"];
 const color = i => COLORS[i % COLORS.length];
@@ -288,15 +305,21 @@ const color = i => COLORS[i % COLORS.length];
 const S = {}; let n = 0;
 const $ = id => document.getElementById(id);
 const L = i => "ABCD"[i];
-let activeQ, picks, evidence, checked, classicDone, sent;
-function init(){activeQ=Q[0].id;picks={};evidence=Object.fromEntries(Q.map(q=>[q.id,new Set]));checked={};classicDone={};sent=false}
+let activeQ, picks, evidence, checked, classicDone, wordDone, sent;
+const reqIds = () => Object.keys(REQ).sort((a,b)=>+a.slice(1)-+b.slice(1));
+const isDone = sid => classicDone[sid]!==undefined && (REQ[sid]||[]).every((w,i)=>wordDone[sid+"-"+i]!==undefined);
+const isRight = sid => classicDone[sid]===true && (REQ[sid]||[]).every((w,i)=>wordDone[sid+"-"+i]===true);
+const reqCount = () => reqIds().filter(isDone).length;
+const locked = () => reqCount()<reqIds().length;
+const wordOrder = (sid,i) => [[1,0,2],[2,1,0],[0,1,2]][(+sid.slice(1)+i)%3];
+function init(){activeQ=Q[0].id;picks={};evidence=Object.fromEntries(Q.map(q=>[q.id,new Set]));checked={};classicDone={};wordDone={};sent=false}
 
 $("text").innerHTML = P.map((par,pi)=>"<p>"+HEAD[pi]+par.map(d=>{
   const sid="s"+(++n);
   /* 選項順序固定打散 */
   const order=[[0,1,2],[1,0,2],[2,1,0]][n%3];
   S[sid]={text:d[0],opts:order.map(i=>d[i+1]),ans:order.indexOf(0),why:d[4]};
-  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">猜</button>`;
+  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">${KIND}</button>`;
 }).join("")+TAIL[pi]+"</p>").join("");
 
 const qOf = sid => Q.filter(q=>checked[q.id]&&q.ev.includes(sid));
@@ -311,23 +334,27 @@ function renderText(){
     el.title=hit.length?"第"+hit.map(q=>q.id).join("、")+"題的證據句":"";
   });
   document.querySelectorAll(".g").forEach(b=>{
-    const r=classicDone[b.dataset.g];
-    b.className="g"+(r===true?" ok":r===false?" no":"");
-    b.textContent=r===true?"猜✓":r===false?"猜✗":"猜";
+    const sid=b.dataset.g, req=sid in REQ, done=isDone(sid), ok=isRight(sid);
+    b.className="g"+(req?" req":"")+(done?(ok?" ok":" no"):"");
+    b.textContent=done?KIND+(ok?"✓":"✗"):req?"必答・"+KIND:KIND;
   });
 }
 function renderQ(){
-  $("questions").innerHTML=Q.map(q=>{
-    const c=checked[q.id];
-    let h=`<article class="box card${activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:${color(Q.indexOf(q))}">${q.id}</span>${q.stem}</h2>`;
+  const lock=locked(), total=reqIds().length;
+  const banner=lock?`<div class="box lock"><h2>🔒 閱讀測驗尚未開放</h2><p>先完成文章裡的「必答」：已完成 ${reqCount()} / ${total} 處</p><p>讀到橘色按鈕時，點它作答。</p></div>`:"";
+  $("questions").innerHTML=banner+Q.map(q=>{
+    const c=checked[q.id], need=q.ev.length, got=evidence[q.id].size;
+    let h=`<article class="box card${!lock&&activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:${color(Q.indexOf(q))}">${q.id}</span>${q.stem}</h2>`;
+    if(lock)return h+'<div class="status">完成必答後開放作答</div></article>';
     h+=q.opts.map((o,i)=>{
       let cls="opt";
       if(c){if(i===q.ans)cls+=" right";else if(i===c.pick)cls+=" wrong"}else if(picks[q.id]===i)cls+=" sel";
       return `<button type="button" class="${cls}" data-opt="${i}" ${c?"disabled":""}>(${L(i)}) ${o}${c&&q.traps[i]?`<span class="trap">${q.traps[i]}</span>`:""}</button>`;
     }).join("");
-    h+=`<div class="status">已標記證據句：${evidence[q.id].size} 句${activeQ===q.id?"（目前作答中）":""}</div>`;
-    h+=c?`<div class="result"><b>${c.pick===q.ans?"答對了！":"再想想。"}正確答案：(${L(q.ans)})</b><br>${q.why}<br>證據命中：${c.hits} / ${q.ev.length} 句${c.extra?`，另多選 ${c.extra} 句`:""}</div>`
-       :`<button type="button" class="main" data-check="${q.id}">核對答案與證據</button>`;
+    h+=`<div class="status"><b>本題證據有 ${need} 句</b>，已選 ${got} 句${activeQ===q.id&&!c?"（目前作答中，請點原文）":""}</div>`;
+    const tip=got<need?`再選 ${need-got} 句證據才能核對`:picks[q.id]===undefined?"請選一個答案":"核對答案與證據";
+    h+=c?`<div class="result"><b>${c.pick===q.ans?"答對了！":"再想想。"}正確答案：(${L(q.ans)})</b><br>${q.why}<br>證據命中：${c.hits} / ${need} 句</div>`
+       :`<button type="button" class="main" data-check="${q.id}" ${got===need&&picks[q.id]!==undefined?"":"disabled"}>${tip}</button>`;
     return h+"</article>";
   }).join("");
 }
@@ -335,12 +362,14 @@ function stats(){
   const done=Q.filter(q=>checked[q.id]);
   const right=done.filter(q=>checked[q.id].pick===q.ans).length;
   const g=Object.entries(classicDone), gr=g.filter(x=>x[1]).length;
+  const words=reqIds().flatMap(sid=>REQ[sid].map((w,i)=>({sid,word:w[0],r:wordDone[sid+"-"+i]})));
+  const wr=words.filter(w=>w.r===true).length;
   return {
     mc:`答對 ${right} / ${Q.length}（已核對 ${done.length} 題）`,
-    guess:`答對 ${gr} / ${g.length}（全部 ${n} 句）`,
+    guess:`必答完成 ${reqCount()} / ${reqIds().length} 處；句意答對 ${gr} / ${g.length}（全部 ${n} 句）`+(words.length?`；重點詞答對 ${wr} / ${words.length}`:""),
     ev:Q.map(q=>{const c=checked[q.id];return `${q.id}：${c?c.hits+"/"+q.ev.length+"句"+(c.extra?"（多選"+c.extra+"）":""):"未核對"}`}).join("；"),
     wrong:Q.map(q=>{const c=checked[q.id];if(!c)return `${q.id}題 未核對`;return c.pick===q.ans?null:`${q.id}題 選${L(c.pick)}（${q.traps[c.pick]}）`}).filter(Boolean).join("；")||"無",
-    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).join("\n")||"無"
+    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).concat(words.filter(w=>w.r===false).map(w=>`・「${w.word}」：${S[w.sid].text}`)).join("\n")||"無"
   };
 }
 function report(){
@@ -349,9 +378,9 @@ function report(){
 }
 function renderSummary(){
   const s=stats();
-  $("summary").innerHTML=`選擇題：${s.mc}<br>文言猜義答對數：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
+  $("summary").innerHTML=`選擇題：${s.mc}<br>文言猜義：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
   if(!$("report").hidden)$("report").value=report();
-  $("barText").textContent=`第${activeQ}題｜已選 ${evidence[activeQ].size} 句`;
+  $("barText").textContent=locked()?`必答 ${reqCount()} / ${reqIds().length}`:`第${activeQ}題｜證據 ${evidence[activeQ].size} / ${Q.find(q=>q.id===activeQ).ev.length} 句`;
 }
 function render(){renderText();renderQ();renderSummary()}
 function changed(){sent=false;$("send").disabled=false;$("sendStatus").textContent=""}
@@ -367,18 +396,32 @@ function clickSentence(sid){
     activeQ=hit[0].id;render();
     $("card"+activeQ).scrollIntoView({behavior:"smooth",block:"nearest"});return;
   }
-  const set=evidence[activeQ];
+  if(locked())return toast("先完成文章裡的「必答」，才能開始選證據");
+  if(checked[activeQ])return toast("第"+activeQ+"題已核對，請先點下一題");
+  const set=evidence[activeQ], need=Q.find(q=>q.id===activeQ).ev.length;
+  if(!set.has(sid)&&set.size>=need)return toast("本題只要 "+need+" 句，請先取消一句再選");
   set.has(sid)?set.delete(sid):set.add(sid);
   render();
 }
 let lastGuess;
 function openGuess(sid){
   lastGuess=sid;
-  const d=S[sid], r=classicDone[sid];
-  $("modalBox").innerHTML=`<h2>這句話是什麼意思？</h2><p>${d.text}</p>`+
+  const d=S[sid], r=classicDone[sid], words=REQ[sid]||[];
+  let h=`<h2>${sid in REQ?"必答":"練習"}</h2><p>${d.text}</p>`, ready=true;
+  words.forEach((w,i)=>{
+    if(!ready)return;
+    const res=wordDone[sid+"-"+i];
+    h+=`<p><b>「${w[0]}」在這裡是什麼意思？</b></p>`+
+      wordOrder(sid,i).map(k=>`<button type="button" class="opt${res!==undefined&&k===0?" right":""}" data-w="${i}" data-k="${k}" ${res!==undefined?"disabled":""}>${w[k+1]}</button>`).join("");
+    if(res===undefined)ready=false;
+    else h+=`<div class="result"><b>${res?"答對了！":"答錯了，綠色才是正確意思。"}</b><br>${w[4]}</div>`;
+  });
+  if(ready)h+=`<p><b>這句話是什麼意思？</b></p>`+
     d.opts.map((o,i)=>`<button type="button" class="opt${r!==undefined&&i===d.ans?" right":""}" data-a="${i}" ${r!==undefined?"disabled":""}>${o}</button>`).join("")+
-    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次猜錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"")+
-    `<p><button type="button" class="sub" data-close>關閉</button></p>`;
+    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次答錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"");
+  h+=`<p><button type="button" class="sub" data-close>關閉</button></p>`;
+  if(isDone(sid)&&sid in REQ&&!locked())h+=`<p><b>✅ 必答全部完成，閱讀測驗開放了！</b></p>`;
+  $("modalBox").innerHTML=h;
   $("modal").classList.add("show");
   $("modalBox").querySelector("button:not(:disabled)").focus();
 }
@@ -395,14 +438,17 @@ $("text").addEventListener("keydown",e=>{
 });
 $("modal").addEventListener("click",e=>{
   if(e.target===$("modal")||e.target.closest("[data-close]"))return closeModal();
-  const a=e.target.closest("[data-a]");
-  if(a&&classicDone[lastGuess]===undefined){
-    classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
-    changed();render();openGuess(lastGuess);
-  }
+  const a=e.target.closest("[data-a]"), w=e.target.closest("[data-w]");
+  if(a&&classicDone[lastGuess]===undefined)classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
+  else if(w&&wordDone[lastGuess+"-"+w.dataset.w]===undefined)wordDone[lastGuess+"-"+w.dataset.w]=w.dataset.k==="0";
+  else return;
+  const top=$("modalBox").scrollTop;
+  changed();render();openGuess(lastGuess);
+  $("modalBox").scrollTop=top;
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
 $("questions").addEventListener("click",e=>{
+  if(locked())return;
   const card=e.target.closest("[data-q]");if(!card)return;
   activeQ=+card.dataset.q;
   const q=Q.find(x=>x.id===activeQ), o=e.target.closest("[data-opt]");
@@ -412,6 +458,7 @@ $("questions").addEventListener("click",e=>{
     if(picks[q.id]===undefined)toast("請先選一個答案");
     else{
       const mine=[...evidence[q.id]], hits=mine.filter(s=>q.ev.includes(s)).length;
+      if(mine.length!==q.ev.length)return;
       checked[q.id]={pick:picks[q.id],hits,extra:mine.length-hits};
       jump=q.ev[0];changed();
     }
