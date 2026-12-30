@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>學測國文閱讀定位與文言猜義練習器</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#262626;--line:#e6e0d4;--mute:#6f6a60;--pick:#dbe6ff;--pickline:#4a6fd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.7;padding-bottom:64px}
+header,main,footer{max-width:1180px;margin:0 auto;padding:14px 16px}
+h1{font-size:1.25rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 8px}
+.guide{color:var(--mute);margin:0;font-size:.92rem}
+main{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#passage{position:sticky;top:8px;max-height:calc(100vh - 80px);overflow:auto}
+#passage p{text-indent:2em;margin:0 0 14px;font-size:1.08rem;line-height:2.15}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;margin-bottom:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.s{cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s:hover{background:#f1ede3}
+.s.ev{background:var(--c);text-decoration:underline;text-underline-offset:5px}
+.s.mine{outline:2px dashed var(--pickline);outline-offset:-1px}
+.s.mine:not(.ev){background:var(--pick)}
+.g{font:inherit;font-size:.7rem;line-height:1.4;text-indent:0;border:1px solid var(--line);background:#fbf9f3;color:var(--mute);border-radius:99px;padding:0 6px;margin:0 3px;cursor:pointer;vertical-align:2px}
+.g.ok{background:#e3f4e8;border-color:#6bb286;color:#1f6b3d}.g.no{background:#fbe9e6;border-color:#d98b7e;color:#963523}
+.g.req:not(.ok):not(.no){background:#b84f14;border-color:#b84f14;color:#fff;font-weight:700;font-size:.8rem;padding:1px 9px}
+.g.req{border-width:2px}
+.lock{background:#fff6e8;border-color:#e0a860;margin-bottom:14px}
+.card{margin-bottom:14px;border-width:2px;cursor:pointer;scroll-margin:12px}
+.card.active{border-color:var(--pickline);box-shadow:0 0 0 3px #4a6fd026}
+.tag{display:inline-block;border-radius:6px;padding:0 8px;font-weight:700;margin-right:6px}
+.opt{display:block;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;cursor:pointer;color:var(--ink)}
+.opt.sel{border-color:var(--pickline);background:var(--pick)}
+.opt.right{border-color:#3f9461;background:#e3f4e8}.opt.wrong{border-color:#c0503d;background:#fbe9e6}
+.opt:disabled{cursor:default}
+.trap{display:inline-block;font-size:.75rem;background:#f3e3c6;border-radius:4px;padding:0 6px;margin-left:4px}
+.main{font:inherit;background:#33415c;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.sub{font:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.main:disabled{opacity:.5;cursor:default}
+.status{font-size:.88rem;color:var(--mute);margin:8px 0}
+.result{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;font-size:.93rem}
+input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+textarea{width:100%;height:220px;margin-top:10px}
+#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+#modal.show{display:flex}
+#modal .box{width:100%;max-width:460px;max-height:90vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:#262626;color:#fff;border-radius:8px;padding:8px 14px;font-size:.88rem;display:none;z-index:10;width:max-content;max-width:92vw}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#fffdf8;border-top:1px solid var(--line);padding:8px 12px;display:none;gap:8px;align-items:center;justify-content:space-between;font-size:.88rem;z-index:9}
+@media(max-width:800px){main{grid-template-columns:1fr}#passage{position:static;max-height:none}#bar{display:flex}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<p class="guide">① 完成一篇文章裡橘色的「必答」→ 那一篇的題目就開放 ② 點題目卡片，再點原文選證據句（要選滿指定句數）③ 選好答案後按核對。其他句子的「猜／文意」可自由練習</p>
+</header>
+<main>
+<section class="box" id="passage">
+<div class="legend" id="legend"></div>
+<div id="text"></div>
+</section>
+<section id="questions"></section>
+</main>
+<footer>
+<div class="box">
+<h2>錯因摘要（傳給老師）</h2>
+<div id="summary"></div>
+<p><label>班級座號姓名：<input id="who" autocomplete="off" placeholder="例：二甲 05 王小明"></label></p>
+<button class="main" id="send">完成並傳送</button>
+<button class="sub" id="copy">複製紀錄</button>
+<button class="sub" id="reset">重新作答</button>
+<div class="status" id="sendStatus" role="status"></div>
+<textarea id="report" readonly hidden></textarea>
+</div>
+</footer>
+<div id="bar"><span id="barText"></span><span><button class="sub" data-go="passage">看原文</button> <button class="sub" data-go="card">看題目</button></span></div>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<script>
+/* ★ 老師設定：把 Google 表單的「預先填入連結」貼在下面引號中 */
+const PREFILL_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSfSzdtTS5gVASU2q7vP88h8pUFmwL5J_PmUx4A0noBTuWqAAA/viewform?usp=pp_url&entry.832964906=%E5%A7%93%E5%90%8D&entry.2004584128=%E9%81%B8%E6%93%87%E9%A1%8C&entry.699654410=%E7%8C%9C%E7%BE%A9&entry.1913046047=%E8%AD%89%E6%93%9A&entry.633287001=%E9%8C%AF%E9%A1%8C&entry.678759541=%E5%AE%8C%E6%95%B4%E8%A8%98%E9%8C%84";
+
+/* ===== 換題目只需要改這一區 ===== */
+const TITLE = "老大哥在看著你：《1984》與網路隱私、假消息";
+const INTRO = "閱讀下文，並回答下列問題。";
+const P = [[["在科技快速發展的今天，網路與通訊電纜覆蓋全球，你我都有至少一隻智慧型手機，一個以上的社交平臺帳號，想要當個「科技原始人」幾乎不可能。", "現在網路和手機太普及，幾乎沒有人能完全不接觸科技生活。", "古代原始人沒有科技，所以現代人很難想像他們的生活。", "政府規定每個人都要有手機和社群帳號，不能拒絕。", "「科技原始人」指不使用科技產品的人；全句說的是科技已深入生活。"]], [["然而，鋪天蓋地的通訊網絡籠罩在日常的每個角落，只要一連上網，就有一雙無形的眼睛，正在看著你，如同小說《1984》的世界。", "只要上網，行蹤就可能被看見、記錄，很像《1984》裡受監控的世界。", "只要上網，手機鏡頭就一定會自動打開，拍下使用者的臉。", "《1984》這本小說準確預言了網路會在哪一年出現。", "「無形的眼睛」是比喻看不見的監控，不是真的眼睛或鏡頭。"]], [["喬治・歐威爾的《1984》在 1949 年出版，故事發生在虛構（或者說平行世界）的「1984年」，世界陷入永無止境的戰爭，僅存三個超級大國，政府對人民實施高壓統治，監控無所不在。", "《1984》虛構了一個戰爭不斷、政府嚴厲控制並監視人民的世界。", "《1984》記錄了 1984 年真實發生的三大國戰爭。", "《1984》描寫戰爭結束後，三個大國讓人民過著自由的生活。", "「虛構」表示不是史實；「高壓統治」是用強硬手段控制人民。"]], [["其中，大洋國政府由「英國社會主義」（簡稱英社）領導，英社名義上的最高領導人是「老大哥」——即便沒人能確定老大哥真實存在，但「老大哥」的監控絲毫不假。", "老大哥是否真有其人無法確定，但人民受到監控是千真萬確的。", "老大哥確實存在，但他其實沒有在監控任何人。", "因為沒人能證明老大哥存在，所以監控也只是人民的幻想。", "「即便…但…」是轉折：人不一定是真的，監控一定是真的。"], ["英社以一種「雙向電視」：「電幕」監控黨員的一舉一動，更有兩分鐘仇恨（Two Minutes Hate）——讓人民觀看「反對者」的談話影片，增加人民對「黨」與「老大哥」的忠誠，挑起人民對「敵人」的仇恨。", "政府一面監視黨員，一面讓人民仇視敵人，好讓人民更效忠黨和老大哥。", "政府讓人民用電視和反對者對話，了解不同意見後自己做選擇。", "政府每天只監控黨員兩分鐘，其他時間讓人民自由活動。", "「電幕」用來監視；「兩分鐘仇恨」用仇恨敵人來加強忠誠。"]], [["其實，「老大哥」離我們並不遠。", "像小說那樣的監控，在現實生活中也正在發生。", "小說裡的老大哥本人，就住在我們附近。", "現代社會已經很進步，不用再擔心被監控。", "這裡的「老大哥」借指監控我們的力量，不是某一個人。"], ["斯諾登披露的美國政府大規模監控只是冰山一角，網路發達讓資訊傳播速度更快，也讓資訊取得更為容易，獲取個人隱私的門檻下降許多。", "被揭露的監控只是一小部分，網路讓別人更容易拿到我們的隱私。", "美國政府的監控被揭露後，全世界的監控問題都解決了。", "網路越發達，資訊傳得越快，個人隱私也就越難被別人取得。", "「冰山一角」指看到的只是一小部分；「門檻下降」指變得更容易。"]], [["我們可以簡單做個實驗，在任何搜尋引擎上鍵入「鞋子 購買」、「運動鞋 購買」，大概幾分鐘後，就會發現各家廣告開始出現鞋子。", "搜尋過的內容會被記錄下來，接著就出現相關廣告。", "只要輸入關鍵字，鞋子幾分鐘後就會自動寄到家裡。", "鞋子廣告本來就很多，和我們搜尋什麼沒有關係。", "這個實驗要說明：上網的足跡會被用來推送廣告。"], ["當你按讚、留言、分享過某些事物，這些社群平臺都幫你「記得」，並「推薦東西」給你——只差沒有強迫付費購買。", "社群平臺會記錄你的喜好並推薦商品，但買不買仍由你決定。", "社群平臺會記錄你的喜好，並強迫你付錢買下推薦的商品。", "社群平臺好心幫你記事情，避免你忘記自己買過什麼。", "「只差沒有」表示還沒做到那一步：有推薦，但沒有強迫購買。"]], [["除了個人化廣告，「個資外洩」早就讓隱私蕩然無存，資料外洩帶來的犯罪、詐騙事件更是層出不窮。", "個人資料外流使隱私幾乎消失，相關的犯罪和詐騙也一再發生。", "個人化廣告是唯一會傷害隱私的事，資料外洩影響不大。", "個資外洩的問題很早就解決了，詐騙事件因此很少發生。", "「蕩然無存」是完全沒有了；「層出不窮」是接連不斷。"], ["只要打開 Google、Facebook 搜尋名字，每個人的過去、事蹟、嗜好、家庭成員，都赤裸裸地展示在手機上，「老大哥在看著你」。", "上網搜尋姓名就可能查到許多私事，就像隨時被人盯著。", "只有名叫「老大哥」的人，才能在網路上查到別人的資料。", "網路上的個人資料都經過隱藏，別人很難查到。", "「赤裸裸地展示」指毫無遮掩地被看見。"]], [["網路隱私不是唯一的隱憂，在資訊爆炸的現在，我們也正面對著鋪天蓋地而來的假消息。", "除了隱私問題，大量的假消息也是令人擔心的事。", "假消息是網路上唯一需要擔心的問題，隱私不重要。", "資訊越多，假消息就自然越少，不必擔心。", "「不是唯一」表示還有別的問題，這句把話題從隱私轉到假消息。"], ["無論是在 Facebook、LINE 還是抖音，我們不斷面對爆量資訊，也更容易輕信謠傳，在不自覺的情況下成為假消息、資訊戰或網路霸凌的幫凶。", "資訊太多時容易相信謠言，可能不知不覺就幫忙傷害了別人。", "只有故意製造謠言的人，才會成為假消息的幫凶。", "只要不使用抖音，就不會接觸到假消息或網路霸凌。", "「不自覺」指自己沒有發現；隨手轉傳也可能成為幫凶。"]], [["《1984》的名言：「戰爭即和平；自由即奴役；無知即力量。」看似矛盾，但資訊不對稱確實是資訊戰、假消息的根基——當閱聽人喜愛聳動、簡單的內容，缺乏查證精神，就容易被有心人欺騙。", "大家掌握的資訊不一樣多，若只愛看刺激簡單的內容又不查證，就容易受騙。", "戰爭就是和平、自由就是奴役，作者認為這三句話都是正確的道理。", "只要內容簡單易懂，就代表可信度高，不需要再查證。", "「資訊不對稱」指雙方掌握的資訊有落差；「閱聽人」指讀者、觀眾。"]]];
+const HEADS = {"0": "閱讀短文"};
+const SOURCES = {"8": "（節錄自江元裕〈科技真的會毀滅人類嗎？《科學怪人》對現代社會的反思〉）"};
+const Q = [{"id": 1, "stem": "有關《1984》這本書的內容，以及本文作者想藉此書傳達的訊息，下列敘述正確的選項是：", "ans": [2], "ev": ["s5"], "opts": ["本文作者認為高度發展國家的政府機關中，必會有如《1984》中所提及的「老大哥」存在", "《1984》一書以「老大哥」警惕人民要居安思危，不可因身處和平社會而不思進取", "《1984》中的「老大哥」透過監視與製造對立，利用仇恨使人民對政府更加忠誠", "本文作者藉《1984》說明現今社會科技發達，已沒有「老大哥」的現象存在"], "traps": ["過度推論", "無中生有", null, "與原文相反"], "why": "原文說英社用「電幕」監視黨員，又用「兩分鐘仇恨」增加人民對黨與老大哥的忠誠、挑起對敵人的仇恨。作者是藉此提醒：網路時代的監控離我們不遠。"}, {"id": 2, "stem": "關於本文的內容，下列敘述正確的選項是：", "ans": [2], "ev": ["s13", "s14"], "opts": ["網路的發達使人與人之間的關係漸趨疏遠", "人們在網路上搜尋關鍵字後，有心人士便藉以蒐集資料，進而達到強迫人購買的目的", "「自由即奴役」意指人類看似無所拘束，其實在無形中早已被操控，成為輿論的奴隸", "網路發達所帶來的缺點如資訊不對稱、網路霸凌，主要都是媒體發布假消息所導致"], "traps": ["無中生有", "與原文相反", null, "範圍放大"], "why": "我們自由上網，卻可能在不自覺中輕信謠傳、被有心人欺騙，等於無形中受操控。(B) 原文說「只差沒有強迫付費購買」；(D) 閱聽人不查證也是原因之一。"}];
+const CLASSIC = [];
+const KIND = sid => CLASSIC.includes(sid)?"猜":"文意";
+const REQ = {"s5": [], "s6": [], "s9": [], "s13": [], "s14": []};
+const GROUPS = [{"name": "閱讀短文", "sids": ["s5", "s6", "s9", "s13", "s14"], "qs": [1, 2]}];
+/* ===== 資料區結束 ===== */
+const COLORS = ["#ffeea3","#c9f0d9","#cfe8fb","#f8d5e2","#e6dbf8","#ffdcbf"];
+const color = i => COLORS[i % COLORS.length];
+
+const S = {}; let n = 0;
+const $ = id => document.getElementById(id);
+const L = i => "ABCDE"[i];
+const LS = a => a.map(i=>"("+L(i)+")").join("");
+const isAns = (q,pick) => pick.length===q.ans.length && q.ans.every(i=>pick.includes(i));
+const hasPick = id => (picks[id]||[]).length>0;
+let activeQ, picks, evidence, checked, classicDone, wordDone, sent;
+const reqIds = () => Object.keys(REQ).sort((a,b)=>+a.slice(1)-+b.slice(1));
+const isDone = sid => classicDone[sid]!==undefined && (REQ[sid]||[]).every((w,i)=>wordDone[sid+"-"+i]!==undefined);
+const isRight = sid => classicDone[sid]===true && (REQ[sid]||[]).every((w,i)=>wordDone[sid+"-"+i]===true);
+const reqCount = () => reqIds().filter(isDone).length;
+const gDone = g => g.sids.filter(isDone).length;
+const gLocked = g => gDone(g)<g.sids.length;
+const locked = id => gLocked(GROUPS.find(g=>g.qs.includes(id)));
+const wordOrder = (sid,i) => [[1,0,2],[2,1,0],[0,1,2]][(+sid.slice(1)+i)%3];
+function init(){activeQ=Q[0].id;picks={};evidence=Object.fromEntries(Q.map(q=>[q.id,new Set]));checked={};classicDone={};wordDone={};sent=false}
+
+$("text").innerHTML = P.map((par,pi)=>(HEADS[pi]?`<h2 style="margin-top:${pi?22:0}px">${HEADS[pi]}</h2>`:"")+"<p>"+par.map(d=>{
+  const sid="s"+(++n);
+  /* 選項順序固定打散 */
+  const order=[[0,1,2],[1,0,2],[2,1,0]][n%3];
+  S[sid]={text:d[0],opts:order.map(i=>d[i+1]),ans:order.indexOf(0),why:d[4]};
+  return `<span class="s" data-sid="${sid}" role="button" tabindex="0">${d[0]}</span><button type="button" class="g" data-g="${sid}">${KIND(sid)}</button>`;
+}).join("")+"</p>"+(SOURCES[pi]?`<p style="text-align:right">${SOURCES[pi]}</p>`:"")).join("");
+
+const qOf = sid => Q.filter(q=>checked[q.id]&&q.ev.includes(sid));
+const first = sid => +sid.slice(1);
+
+function renderText(){
+  document.querySelectorAll(".s").forEach(el=>{
+    const sid=el.dataset.sid, hit=qOf(sid);
+    if(hit.length)el.style.setProperty("--c",color(Q.indexOf(hit[0])));
+    el.className="s"+(hit.length?" ev":"")+(evidence[activeQ].has(sid)?" mine":"");
+    el.setAttribute("aria-pressed",evidence[activeQ].has(sid));
+    el.title=hit.length?"第"+hit.map(q=>q.id).join("、")+"題的證據句":"";
+  });
+  document.querySelectorAll(".g").forEach(b=>{
+    const sid=b.dataset.g, req=sid in REQ, done=isDone(sid), ok=isRight(sid);
+    b.className="g"+(req?" req":"")+(done?(ok?" ok":" no"):"");
+    b.textContent=done?KIND(sid)+(ok?"✓":"✗"):req?"必答・"+KIND(sid):KIND(sid);
+  });
+}
+function renderQ(){
+  $("questions").innerHTML=Q.map(q=>{
+    const g=GROUPS.find(x=>x.qs.includes(q.id)), lock=gLocked(g);
+    const banner=lock&&g.qs[0]===q.id?`<div class="box lock"><h2>🔒 ${g.name}的題目尚未開放</h2><p>先完成這篇文章裡的「必答」：已完成 ${gDone(g)} / ${g.sids.length} 處</p><p>讀到橘色按鈕時，點它作答。</p></div>`:"";
+    const c=checked[q.id], need=q.ev.length, got=evidence[q.id].size;
+    let h=banner+`<article class="box card${!lock&&activeQ===q.id?" active":""}" id="card${q.id}" data-q="${q.id}"><h2><span class="tag" style="background:${color(Q.indexOf(q))}">${q.id}</span>${q.stem}</h2>`;
+    if(lock)return h+'<div class="status">完成這篇的必答後開放作答</div></article>';
+    h+=`<div class="status"><b>${q.ans.length>1?"多選題：可複選，全部選對才算答對":"單選題"}</b></div>`;
+    h+=q.opts.map((o,i)=>{
+      let cls="opt";
+      if(c){if(q.ans.includes(i))cls+=" right";else if(c.pick.includes(i))cls+=" wrong"}else if((picks[q.id]||[]).includes(i))cls+=" sel";
+      return `<button type="button" class="${cls}" data-opt="${i}" aria-pressed="${(c?c.pick:picks[q.id]||[]).includes(i)}" ${c?"disabled":""}>${!c&&(picks[q.id]||[]).includes(i)?"☑ ":""}(${L(i)}) ${o}${c?(c.pick.includes(i)?'<span class="trap">你選的</span>':q.ans.includes(i)?'<span class="trap">漏選</span>':""):""}${c&&q.traps[i]?`<span class="trap">${q.traps[i]}</span>`:""}</button>`;
+    }).join("");
+    h+=`<div class="status"><b>本題證據有 ${need} 句</b>，已選 ${got} 句${activeQ===q.id&&!c?"（目前作答中，請點原文）":""}</div>`;
+    const tip=got<need?`再選 ${need-got} 句證據才能核對`:!hasPick(q.id)?q.ans.length>1?"請選答案（可複選）":"請選答案":"核對答案與證據";
+    h+=c?`<div class="result"><b>${isAns(q,c.pick)?"答對了！":"再想想。"}正確答案：${LS(q.ans)}</b><br>${q.why}<br>證據命中：${c.hits} / ${need} 句</div>`
+       :`<button type="button" class="main" data-check="${q.id}" ${got===need&&hasPick(q.id)?"":"disabled"}>${tip}</button>`;
+    return h+"</article>";
+  }).join("");
+}
+function stats(){
+  const done=Q.filter(q=>checked[q.id]);
+  const right=done.filter(q=>isAns(q,checked[q.id].pick)).length;
+  const g=Object.entries(classicDone);
+  const part=c=>{const a=g.filter(x=>CLASSIC.includes(x[0])===c);return `${a.filter(x=>x[1]).length} / ${a.length}`};
+  const words=reqIds().flatMap(sid=>REQ[sid].map((w,i)=>({sid,word:w[0],r:wordDone[sid+"-"+i]})));
+  const wr=words.filter(w=>w.r===true).length;
+  return {
+    mc:`答對 ${right} / ${Q.length}（已核對 ${done.length} 題）`,
+    guess:`必答完成 ${reqCount()} / ${reqIds().length} 處；文言猜義答對 ${part(true)}；文意理解答對 ${part(false)}`+(words.length?`；重點詞答對 ${wr} / ${words.length}`:""),
+    ev:Q.map(q=>{const c=checked[q.id];return `${q.id}：${c?c.hits+"/"+q.ev.length+"句"+(c.extra?"（多選"+c.extra+"）":""):"未核對"}`}).join("；"),
+    wrong:Q.map(q=>{const c=checked[q.id];if(!c)return `${q.id}題 未核對`;if(isAns(q,c.pick))return null;const bad=c.pick.filter(i=>!q.ans.includes(i)),miss=q.ans.filter(i=>!c.pick.includes(i));return `${q.id}題 選${c.pick.map(L).join("")}（${[bad.length?"誤選"+bad.map(i=>L(i)+" "+q.traps[i]).join("、"):"",miss.length?"漏選"+miss.map(L).join(""):""].filter(Boolean).join("；")}）`}).filter(Boolean).join("；")||"無",
+    wg:g.filter(x=>!x[1]).map(x=>x[0]).sort((a,b)=>first(a)-first(b)).map(id=>"・"+S[id].text).concat(words.filter(w=>w.r===false).map(w=>`・「${w.word}」：${S[w.sid].text}`)).join("\n")||"無"
+  };
+}
+function report(){
+  const s=stats();
+  return `【${TITLE}】\n學生：${$("who").value.trim()||"未填"}\n選擇題：${s.mc}\n猜義與文意：${s.guess}\n證據定位：${s.ev}\n錯題與陷阱：${s.wrong}\n答錯的句子與詞：\n${s.wg}`;
+}
+function renderSummary(){
+  const s=stats();
+  $("summary").innerHTML=`選擇題：${s.mc}<br>猜義與文意：${s.guess}<br>證據定位：${s.ev}<br>錯題與陷阱：${s.wrong}`;
+  if(!$("report").hidden)$("report").value=report();
+  $("barText").textContent=locked(activeQ)?`必答 ${reqCount()} / ${reqIds().length}`:`第${activeQ}題｜證據 ${evidence[activeQ].size} / ${Q.find(q=>q.id===activeQ).ev.length} 句`;
+}
+function render(){
+  /* 目前題目還沒開放時，跳到第一個已開放且未核對的題目 */
+  if(locked(activeQ)){const q=Q.find(x=>!locked(x.id)&&!checked[x.id]);if(q)activeQ=q.id}
+  renderText();renderQ();renderSummary()
+}
+function changed(){sent=false;$("send").disabled=false;$("sendStatus").textContent=""}
+
+let tt;
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",2500)}
+const go = el => el.scrollIntoView({behavior:"smooth",block:"center"});
+
+function clickSentence(sid){
+  const hit=qOf(sid);
+  if(hit.length){toast("此句是第"+hit.map(q=>q.id).join("、")+"題的證據句")}
+  if(checked[activeQ]&&hit.length){
+    activeQ=hit[0].id;render();
+    $("card"+activeQ).scrollIntoView({behavior:"smooth",block:"nearest"});return;
+  }
+  if(locked(activeQ))return toast("先完成文章裡的「必答」，才能開始選證據");
+  if(checked[activeQ])return toast("第"+activeQ+"題已核對，請先點下一題");
+  const set=evidence[activeQ], need=Q.find(q=>q.id===activeQ).ev.length;
+  if(!set.has(sid)&&set.size>=need)return toast("本題只要 "+need+" 句，請先取消一句再選");
+  set.has(sid)?set.delete(sid):set.add(sid);
+  render();
+}
+let lastGuess;
+function openGuess(sid){
+  lastGuess=sid;
+  const d=S[sid], r=classicDone[sid], words=REQ[sid]||[];
+  let h=`<h2>${sid in REQ?"必答":"練習"}</h2><p>${d.text}</p>`, ready=true;
+  words.forEach((w,i)=>{
+    if(!ready)return;
+    const res=wordDone[sid+"-"+i];
+    h+=`<p><b>「${w[0]}」在這裡是什麼意思？</b></p>`+
+      wordOrder(sid,i).map(k=>`<button type="button" class="opt${res!==undefined&&k===0?" right":""}" data-w="${i}" data-k="${k}" ${res!==undefined?"disabled":""}>${w[k+1]}</button>`).join("");
+    if(res===undefined)ready=false;
+    else h+=`<div class="result"><b>${res?"答對了！":"答錯了，綠色才是正確意思。"}</b><br>${w[4]}</div>`;
+  });
+  if(ready)h+=`<p><b>這句話是什麼意思？</b></p>`+
+    d.opts.map((o,i)=>`<button type="button" class="opt${r!==undefined&&i===d.ans?" right":""}" data-a="${i}" ${r!==undefined?"disabled":""}>${o}</button>`).join("")+
+    (r!==undefined?`<div class="result"><b>${r?"答對了！":"第一次答錯了，綠色才是正確意思。"}</b><br>${d.why}</div>`:"");
+  h+=`<p><button type="button" class="sub" data-close>關閉</button></p>`;
+  const grp=GROUPS.find(g=>g.sids.includes(sid));
+  if(grp&&isDone(sid)&&!gLocked(grp))h+=`<p><b>✅ 這篇必答完成，第 ${grp.qs.join("、")} 題開放了！</b></p>`;
+  $("modalBox").innerHTML=h;
+  $("modal").classList.add("show");
+  $("modalBox").querySelector("button:not(:disabled)").focus();
+}
+function closeModal(){$("modal").classList.remove("show");document.querySelector(`[data-g="${lastGuess}"]`)?.focus({preventScroll:true})}
+
+$("text").addEventListener("click",e=>{
+  const g=e.target.closest("[data-g]");
+  if(g){e.stopPropagation();openGuess(g.dataset.g);return}
+  const s=e.target.closest("[data-sid]");
+  if(s)clickSentence(s.dataset.sid);
+});
+$("text").addEventListener("keydown",e=>{
+  if((e.key==="Enter"||e.key===" ")&&e.target.dataset.sid){e.preventDefault();clickSentence(e.target.dataset.sid)}
+});
+$("modal").addEventListener("click",e=>{
+  if(e.target===$("modal")||e.target.closest("[data-close]"))return closeModal();
+  const a=e.target.closest("[data-a]"), w=e.target.closest("[data-w]");
+  if(a&&classicDone[lastGuess]===undefined)classicDone[lastGuess]=+a.dataset.a===S[lastGuess].ans;
+  else if(w&&wordDone[lastGuess+"-"+w.dataset.w]===undefined)wordDone[lastGuess+"-"+w.dataset.w]=w.dataset.k==="0";
+  else return;
+  const top=$("modalBox").scrollTop;
+  changed();render();openGuess(lastGuess);
+  $("modalBox").scrollTop=top;
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+$("questions").addEventListener("click",e=>{
+  const card=e.target.closest("[data-q]");if(!card||locked(+card.dataset.q))return;
+  activeQ=+card.dataset.q;
+  const q=Q.find(x=>x.id===activeQ), o=e.target.closest("[data-opt]");
+  let jump=null;
+  if(o&&!checked[q.id]){const i=+o.dataset.opt,p=picks[q.id]||[];picks[q.id]=q.ans.length===1?[i]:p.includes(i)?p.filter(x=>x!==i):[...p,i].sort();changed()}
+  if(e.target.closest("[data-check]")){
+    if(!hasPick(q.id))toast("請先選答案");
+    else{
+      const mine=[...evidence[q.id]], hits=mine.filter(s=>q.ev.includes(s)).length;
+      if(mine.length!==q.ev.length)return;
+      checked[q.id]={pick:[...picks[q.id]],hits,extra:mine.length-hits};
+      jump=q.ev[0];changed();
+    }
+  }
+  render();
+  if(jump)go(document.querySelector(`[data-sid="${jump}"]`));
+});
+$("bar").addEventListener("click",e=>{
+  const g=e.target.dataset.go;if(!g)return;
+  (g==="card"?$("card"+activeQ):$("passage")).scrollIntoView({behavior:"smooth",block:"start"});
+});
+
+function formTarget(){
+  try{
+    const u=new URL(PREFILL_LINK), map={};
+    u.searchParams.forEach((v,k)=>{if(k.startsWith("entry."))map[v.trim().replace("記錄","紀錄")]=k});
+    if(u.hostname!=="docs.google.com"||!u.pathname.endsWith("/viewform"))return null;
+    if(!["姓名","選擇題","猜義","證據","錯題","完整紀錄"].every(k=>map[k]))return null;
+    return {url:u.origin+u.pathname.replace(/viewform$/,"formResponse"),map};
+  }catch(e){return null}
+}
+async function copyReport(){
+  const t=$("report");t.hidden=false;t.value=report();
+  try{await navigator.clipboard.writeText(t.value);return true}
+  catch(e){t.select();try{return document.execCommand("copy")}catch(x){return false}}
+}
+$("copy").onclick=async()=>toast(await copyReport()?"已複製，可貼給老師":"無法自動複製，請長按下方文字複製");
+$("send").onclick=async()=>{
+  if(sent)return;
+  const who=$("who").value.trim(), st=$("sendStatus");
+  if(!who){$("who").focus();return toast("請先填班級座號姓名")}
+  if(Object.keys(checked).length<Q.length&&!confirm("還有題目沒有核對，確定要傳送嗎？"))return;
+  $("report").hidden=false;$("report").value=report();
+  const f=formTarget();
+  if(!f){st.textContent="⚠️ 尚未連接 Google 表單，紀錄沒有送出。請按「複製紀錄」傳給老師。";return}
+  const s=stats(), body=new URLSearchParams();
+  [["姓名",who],["選擇題",s.mc],["猜義",s.guess],["證據",s.ev],["錯題",s.wrong],["完整紀錄",report()]].forEach(([k,v])=>body.append(f.map[k],v));
+  $("send").disabled=true;st.textContent="傳送中…";
+  try{
+    await fetch(f.url,{method:"POST",mode:"no-cors",body});
+    sent=true;st.textContent="✅ 已送出紀錄。";
+  }catch(e){
+    $("send").disabled=false;st.textContent="❌ 傳送失敗，請檢查網路後再按一次，或按「複製紀錄」傳給老師。";
+  }
+};
+$("who").oninput=()=>{changed();renderSummary()};
+$("reset").onclick=()=>{
+  if(!confirm("確定清除全部作答，重新開始？"))return;
+  init();$("who").value="";$("report").hidden=true;changed();render();scrollTo(0,0);
+};
+$("title").textContent=document.title=TITLE;
+$("intro").textContent=INTRO;
+$("legend").innerHTML=Q.map((q,i)=>`<span><i style="background:${color(i)}"></i>第${q.id}題證據</span>`).join("")+'<span><i style="border:2px dashed var(--pickline)"></i>我選的證據</span>';
+init();render();
+</script>
+<script>
+/* 老師預覽（網址加 ?preview）時，名稱後面標示【測試版】 */
+if(new URLSearchParams(location.search).has("preview")){
+  document.title+="【測試版】";
+  document.querySelector("h1")?.append("【測試版】");
+}
+</script>
+<script>
+/* 開放日期（臺灣時間 0 時起）；網址加 ?preview 可供老師預覽 */
+if(Date.now()<Date.parse("2027-01-04T00:00:00+08:00")&&!new URLSearchParams(location.search).has("preview")){
+document.title="尚未開放";
+document.body.innerHTML='<main style="display:block;text-align:center;padding-top:80px"><h1>這篇練習 1/4 開放</h1><p><a href="./">回練習目錄</a></p></main>';
+}
+</script>
+</body>
+</html>
